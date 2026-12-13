@@ -72,6 +72,8 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
   // Email modal
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmailDraft, setNewEmailDraft] = useState<string | null>(null);
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailTotpCode, setEmailTotpCode] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
 
   // Password modal
@@ -243,6 +245,12 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
     }
   };
 
+  const emailNeedsPassword = user.has_pass === true;
+  const emailNeedsTotp =
+    user.has_pass !== undefined &&
+    Boolean(twoFaStatus?.enabled || user.totp_enabled);
+  const emailChangeBlocked = user.has_pass === false && !emailNeedsTotp;
+
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = (newEmailDraft ?? user.email ?? "").trim();
@@ -250,16 +258,42 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
       toast.error("Введите корректный email");
       return;
     }
+    if (emailChangeBlocked) {
+      toast.error("Сначала установите пароль или включите 2FA");
+      return;
+    }
+    if (emailNeedsPassword && !emailPassword.trim()) {
+      toast.error("Введите текущий пароль");
+      return;
+    }
+    if (emailNeedsTotp && emailTotpCode.length !== 6) {
+      toast.error("Введите 6-значный код 2FA");
+      return;
+    }
     try {
       setSavingEmail(true);
-      await changeEmail(clean);
+      await changeEmail({
+        email: clean,
+        current_password: emailNeedsPassword ? emailPassword : undefined,
+        totp_code: emailNeedsTotp ? emailTotpCode : undefined,
+      });
       await onUserUpdated();
-      toast.success("Почта обновлена");
+      toast.success("Почта обновлена. Подтвердите новый адрес по ссылке из письма.");
       setEmailOpen(false);
       setNewEmailDraft(null);
+      setEmailPassword("");
+      setEmailTotpCode("");
       clearModalQueryParam();
     } catch (err) {
-      toast.error(getErrorMsg(err, "Ошибка обновления почты"));
+      if (err instanceof ApiError && err.status === 401) {
+        toast.error("Неверный пароль или код 2FA");
+      } else if (err instanceof ApiError && err.status === 403) {
+        toast.error("Сначала установите пароль или включите 2FA");
+      } else if (err instanceof ApiError && err.status === 503) {
+        toast.error("Смена почты недоступна: отправка писем не настроена");
+      } else {
+        toast.error(getErrorMsg(err, "Ошибка обновления почты"));
+      }
     } finally {
       setSavingEmail(false);
     }
@@ -480,6 +514,8 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
               size="sm"
               onClick={() => {
                 setNewEmailDraft(user.email || "");
+                setEmailPassword("");
+                setEmailTotpCode("");
                 setEmailOpen(true);
                 setModalQueryParam("email");
               }}
@@ -728,12 +764,30 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
         onClose={() => {
           setEmailOpen(false);
           setNewEmailDraft(null);
+          setEmailPassword("");
+          setEmailTotpCode("");
           clearModalQueryParam();
         }}
         title="Изменение почты"
-        subtitle="Введите актуальный адрес электронной почты"
+        subtitle={
+          emailChangeBlocked
+            ? "Для смены почты нужен пароль или 2FA"
+            : emailNeedsPassword && emailNeedsTotp
+              ? "Подтвердите смену паролем и кодом 2FA"
+              : emailNeedsPassword
+                ? "Подтвердите смену текущим паролем"
+                : emailNeedsTotp
+                  ? "Подтвердите смену кодом 2FA"
+                  : "Введите актуальный адрес электронной почты"
+        }
         maxWidth={420}
       >
+        {emailChangeBlocked && (
+          <div className={styles.warningAlert}>
+            <AlertTriangle size={17} />
+            <span>Сначала установите пароль или включите 2FA в разделе безопасности.</span>
+          </div>
+        )}
         <form onSubmit={handleSaveEmail} className={styles.modalForm}>
           <Input
             label="Электронная почта"
@@ -744,7 +798,31 @@ export const PersonalDataTab: React.FC<PersonalDataTabProps> = ({
             required
             autoFocus
           />
-          <Button type="submit" variant="gradient" size="lg" loading={savingEmail} className={styles.fullBtn}>
+          {emailNeedsPassword && (
+            <Input
+              label="Текущий пароль"
+              type="password"
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              leftIcon={<Lock size={16} />}
+              autoComplete="current-password"
+              required
+            />
+          )}
+          {emailNeedsTotp && (
+            <div className={styles.otpCenter}>
+              <span className={styles.otpLabel}>Код 2FA</span>
+              <OTPInput value={emailTotpCode} onChange={setEmailTotpCode} length={6} autoFocus={false} />
+            </div>
+          )}
+          <Button
+            type="submit"
+            variant="gradient"
+            size="lg"
+            loading={savingEmail}
+            disabled={emailChangeBlocked}
+            className={styles.fullBtn}
+          >
             Сохранить почту
           </Button>
         </form>

@@ -11,8 +11,12 @@ export interface GetServicesParams {
 }
 
 function normalizeServiceMedia(service: CatalogService): CatalogService {
+  const pricingConfig = service.manifest
+    ? { ...(service.pricing_config || {}), manifest: service.manifest }
+    : service.pricing_config
   return {
     ...service,
+    pricing_config: pricingConfig,
     image_url: resolveAssetUrl(service.image_url) ?? service.image_url,
     attachments: service.attachments?.map((att) => ({
       ...att,

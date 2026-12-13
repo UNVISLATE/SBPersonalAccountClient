@@ -86,6 +86,7 @@ const STATUS_META: Record<
   expired: { label: "Истёк", variant: "muted" },
   suspended: { label: "Приостановлен", variant: "danger" },
   failed: { label: "Ошибка", variant: "danger" },
+  cancelled: { label: "Отменён", variant: "muted" },
 };
 
 function extractSecretValue(
@@ -593,7 +594,11 @@ export const ServicesTab: React.FC = () => {
   const activeViewCatalogManifest = useMemo(() => {
     if (!activeViewSvc) return null;
     const cat = catalogServiceMap.get(activeViewSvc.service_id);
-    return (cat?.pricing_config?.manifest as OrderManifest | undefined) ?? null;
+    return (
+      (cat?.manifest as OrderManifest | undefined) ??
+      (cat?.pricing_config?.manifest as OrderManifest | undefined) ??
+      null
+    );
   }, [activeViewSvc, catalogServiceMap]);
 
   const activeViewMeta = useMemo(() => {
@@ -609,7 +614,9 @@ export const ServicesTab: React.FC = () => {
   const renderServiceCard = (svc: UserService) => {
     const catalogSvc = catalogServiceMap.get(svc.service_id);
     const catalogManifest =
-      (catalogSvc?.pricing_config?.manifest as OrderManifest | undefined) ?? null;
+      ((catalogSvc?.manifest as OrderManifest | undefined) ??
+        (catalogSvc?.pricing_config?.manifest as OrderManifest | undefined)) ??
+      null;
     const { viewSchema, triggerLabel, hideKey } = extractServiceViewSchema(
       svc,
       catalogManifest
@@ -627,11 +634,14 @@ export const ServicesTab: React.FC = () => {
       meta = { label: "Выдан", variant: "success" };
     }
     const title = resolveServiceTitle(svc);
-    const actionsList = Array.isArray(svc.actions) ? (svc.actions as string[]) : [];
-    const canRenew = !isKeyDelivery && svc.status === "active" && (actionsList.includes("renew") || Boolean(svc.expires_at));
-    const canFreeze = !isKeyDelivery && svc.status === "active" && actionsList.includes("freeze") && Boolean(svc.expires_at);
-    const canUnfreeze = !isKeyDelivery && svc.status === "frozen" && (actionsList.includes("unfreeze") || actionsList.includes("freeze"));
+    const canRenew =
+      !isKeyDelivery && svc.status === "active" && Boolean(svc.expires_at);
+    const canFreeze = !isKeyDelivery && svc.status === "active";
+    const canUnfreeze = !isKeyDelivery && svc.status === "frozen";
     const catSettings = (catalogSvc?.settings as Record<string, unknown> | undefined) || {};
+    const allowEarlyRenew = Boolean(
+      svc.allow_early_renew ?? catSettings.allow_early_renew
+    );
     const allowAutoRenew = Boolean(
       svc.allow_auto_renew ?? catSettings.allow_auto_renew ?? svc.auto_renew
     );
@@ -641,6 +651,7 @@ export const ServicesTab: React.FC = () => {
     const canManage = canFreeze || canUnfreeze || customActions.length > 0;
     const showAutoRenewSwitch =
       allowAutoRenew &&
+      allowEarlyRenew &&
       (svc.status === "active" || svc.status === "stopped" || svc.status === "frozen");
     const hasBillingControls = canRenew || showAutoRenewSwitch;
     const hasActionsBar = Boolean(viewSchema || instruction || canManage || hasBillingControls);

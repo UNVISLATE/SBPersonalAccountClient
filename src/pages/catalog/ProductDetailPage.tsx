@@ -44,7 +44,7 @@ interface ServiceTier {
   label?: string;
   title?: string;
   price: number | string;
-  duration_days?: number;
+  duration_seconds?: number;
   group?: string;
   subtiers?: ServiceTier[];
 }

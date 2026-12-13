@@ -30,7 +30,14 @@ export const disable2fa = (payload: { password?: string; code?: string }) =>
 
 export const changeNickname = (login: string) => api.patch<UserProfile>("/user/me", { login })
 
-export const changeEmail = (email: string) => api.patch<UserProfile>("/user/me", { email })
+export interface ChangeEmailPayload {
+  email: string
+  current_password?: string
+  totp_code?: string
+}
+
+export const changeEmail = (payload: ChangeEmailPayload) =>
+  api.patch<UserProfile>("/user/me", payload)
 
 export const changePassword = (current_password: string, new_password: string) =>
   api.post<void>("/user/me/password", { current_password, new_password })

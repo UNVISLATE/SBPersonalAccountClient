@@ -43,6 +43,8 @@ const STATUS_META: Record<
   succeeded: { label: "Оплачен", variant: "success" },
   pending: { label: "Ожидает оплаты", variant: "warning" },
   wait: { label: "В обработке", variant: "warning" },
+  review: { label: "На проверке", variant: "warning" },
+  refunding: { label: "Возврат средств", variant: "warning" },
   refunded: { label: "Возврат", variant: "muted" },
   failed: { label: "Ошибка", variant: "danger" },
   cancelled: { label: "Отменён", variant: "muted" },

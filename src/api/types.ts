@@ -21,6 +21,8 @@ export interface UserProfile {
   avatar_url: string | null
   created_at: string
   totp_enabled: boolean
+  has_pass?: boolean
+  is_verified?: boolean
   is_active: boolean
   ref_code?: string | null
   referred_by_login?: string | null
@@ -65,7 +67,6 @@ export interface UserService {
   public_data?: Record<string, unknown>
   product_key?: string | null
   product_kind?: string | null
-  actions?: unknown[]
   custom_actions?: CustomServiceAction[]
   error?: string | null
   secret_key?: string
@@ -202,6 +203,7 @@ export interface CatalogService {
   currency: string
   price_type?: string
   pricing_config?: Record<string, unknown>
+  manifest?: Record<string, unknown>
   settings?: Record<string, unknown>
   delivery?: "key" | "auto" | "manual" | string
   out_of_stock?: boolean

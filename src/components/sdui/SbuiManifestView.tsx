@@ -127,6 +127,7 @@ export function extractServiceViewSchema(
     | ExtendedSchemaNode
     | undefined;
   const manifestSchema = (catalogManifest?.view_layout ||
+    catalogManifest?.view_manifest ||
     catalogManifest?.view_form ||
     catalogManifest?.service_view) as ExtendedSchemaNode | undefined;
 

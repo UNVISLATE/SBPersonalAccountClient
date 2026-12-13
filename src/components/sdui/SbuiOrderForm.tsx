@@ -87,6 +87,7 @@ export interface OrderManifest {
   slug?: string;
   layout?: ExtendedSchemaNode;
   view_layout?: ExtendedSchemaNode;
+  view_manifest?: ExtendedSchemaNode;
   view_form?: ExtendedSchemaNode;
   service_view?: ExtendedSchemaNode;
   view_trigger_label?: string;
