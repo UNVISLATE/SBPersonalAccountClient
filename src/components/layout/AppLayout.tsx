@@ -6,6 +6,7 @@ import { TopUpModal } from "@/components/modals/TopUpModal"
 import { PromoModal } from "@/components/modals/PromoModal"
 import { PageTransition } from "@/components/motion/PageTransition"
 import { useAuth } from "@/hooks/use-auth"
+import { useAccountEvents } from "@/hooks/use-account-events"
 import { useBranding } from "@/hooks/use-branding"
 import { useSmoothScroll } from "@/hooks/use-smooth-scroll"
 import styles from "./AppLayout.module.scss"
@@ -13,11 +14,13 @@ import styles from "./AppLayout.module.scss"
 interface ClientLayoutContextType {
   openTopUp: () => void
   openPromo: () => void
+  eventsConnected: boolean
 }
 
 const ClientLayoutContext = createContext<ClientLayoutContextType>({
   openTopUp: () => {},
   openPromo: () => {},
+  eventsConnected: false,
 })
 
 export const useClientLayout = () => useContext(ClientLayoutContext)
@@ -27,6 +30,7 @@ export const AppLayout: React.FC = () => {
   const [promoOpen, setPromoOpen] = useState(false)
   const qc = useQueryClient()
   const { refreshUser } = useAuth()
+  const { connected: eventsConnected } = useAccountEvents()
   const { branding } = useBranding()
   const location = useLocation()
   useSmoothScroll()
@@ -42,6 +46,7 @@ export const AppLayout: React.FC = () => {
       value={{
         openTopUp: () => setTopUpOpen(true),
         openPromo: () => setPromoOpen(true),
+        eventsConnected,
       }}
     >
       <div className={styles.layout}>

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { getInvoices } from "@/api/endpoints/user";
+import { useClientLayout } from "@/components/layout/AppLayout";
 import type { PaymentInvoice } from "@/api/types";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useInfiniteSentinel } from "@/hooks/use-infinite-sentinel";
@@ -65,6 +66,7 @@ function isConvertedPayment(p: PaymentInvoice): boolean {
 }
 
 export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) => {
+  const { eventsConnected } = useClientLayout()
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePositivePage(searchParams.get("page"));
@@ -137,9 +139,9 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
       } else {
         void infiniteQuery.refetch();
       }
-    }, 2500);
+    }, eventsConnected ? 30000 : 5000);
     return () => clearInterval(interval);
-  }, [hasPending, isMobile, mobileQuery, infiniteQuery]);
+  }, [hasPending, isMobile, mobileQuery, infiniteQuery, eventsConnected]);
 
   const total = isMobile
     ? (mobileQuery.data?.total ?? visiblePurchases.length)

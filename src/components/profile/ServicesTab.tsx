@@ -376,7 +376,7 @@ export const ServicesTab: React.FC = () => {
 
   const qc = useQueryClient();
   const { user, refreshUser } = useAuth();
-  const { openTopUp } = useClientLayout();
+  const { openTopUp, eventsConnected } = useClientLayout();
   const { data: twofaStatus } = useQuery({
     queryKey: ["user-2fa-status"],
     queryFn: get2faStatus,
@@ -401,9 +401,9 @@ export const ServicesTab: React.FC = () => {
     if (!isTargetPending) return;
     const interval = setInterval(() => {
       void qc.invalidateQueries({ queryKey: ["user-services"] });
-    }, 2500);
+    }, eventsConnected ? 30000 : 5000);
     return () => clearInterval(interval);
-  }, [isTargetPending, qc]);
+  }, [isTargetPending, qc, eventsConnected]);
 
   const handleRenewService = (svc: UserService) => {
     const cat = catalogServiceMap.get(svc.service_id);
