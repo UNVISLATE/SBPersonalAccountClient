@@ -165,8 +165,16 @@ export const api = {
     params?: Record<string, string | number | boolean | undefined | null>,
     options?: Pick<RequestOptions, "_skipUnauthorizedEvent">
   ) => request<T>(url, { method: "GET", params, ...options }),
-  post: <T>(url: string, body?: unknown) =>
-    request<T>(url, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  post: <T>(
+    url: string,
+    body?: unknown,
+    options?: Pick<RequestOptions, "headers">
+  ) =>
+    request<T>(url, {
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
+      ...options,
+    }),
   put: <T>(url: string, body?: unknown) =>
     request<T>(url, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(url: string, body?: unknown) =>

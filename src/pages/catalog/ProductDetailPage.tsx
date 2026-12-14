@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
@@ -124,6 +124,7 @@ export const ProductDetailPage: React.FC = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [isPurchasing, setIsPurchasing] = useState(false);
+  const purchaseIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
 
   const serviceId = Number(id);
 
@@ -416,12 +417,26 @@ export const ProductDetailPage: React.FC = () => {
           return;
         }
 
+        const payloadKey = JSON.stringify(orderPayload);
+        if (
+          !purchaseIdempotencyRef.current ||
+          purchaseIdempotencyRef.current.payload !== payloadKey
+        ) {
+          const key =
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `purchase-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          purchaseIdempotencyRef.current = { payload: payloadKey, key };
+        }
         const res = await api.post<{
           id: number;
           service_id: number;
           status: string;
           public_data?: Record<string, unknown>;
-        }>("/user/services/create", orderPayload);
+        }>("/user/services/create", orderPayload, {
+          headers: { "Idempotency-Key": purchaseIdempotencyRef.current.key },
+        });
+        purchaseIdempotencyRef.current = null;
 
         toast.success(
           res.status === "provisioning" || res.status === "pending"

@@ -29,7 +29,16 @@ export interface UserProfile {
   referral_count?: number
 }
 
-export type ServiceStatus = "active" | "expired" | "suspended" | "pending" | "provisioning" | "frozen" | "stopped"
+export type ServiceStatus =
+  | "active"
+  | "expired"
+  | "suspended"
+  | "pending"
+  | "provisioning"
+  | "frozen"
+  | "stopped"
+  | "failed"
+  | "cancelled"
 
 export interface CustomServiceAction {
   key: string
