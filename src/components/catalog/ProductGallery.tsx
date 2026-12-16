@@ -9,6 +9,7 @@ export interface ProductGalleryProps {
   activeIndex: number;
   onIndexChange: (index: number) => void;
   onOpenLightbox: (index: number) => void;
+  overlay?: React.ReactNode;
 }
 
 const AUTOPLAY_MS = 5000;
@@ -18,6 +19,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   activeIndex,
   onIndexChange,
   onOpenLightbox,
+  overlay,
 }) => {
   const [paused, setPaused] = useState(false);
   const pointerStartX = useRef<number | null>(null);
@@ -142,6 +144,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             {active + 1} / {count}
           </span>
         )}
+
+        {overlay && <div className={styles.overlaySlot}>{overlay}</div>}
       </div>
 
       {count > 1 && (

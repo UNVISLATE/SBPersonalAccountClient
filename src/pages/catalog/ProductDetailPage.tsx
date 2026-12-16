@@ -500,58 +500,73 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
   };
 
+  const categoryLabel = catalog ? (
+    <span className={styles.categoryText}>
+      <Layers size={13} />
+      <span>{catalog.name}</span>
+    </span>
+  ) : null;
+
+  const availabilityBadge = service.out_of_stock ? (
+    <Badge variant="muted" size="md" dot>
+      Нет в наличии
+    </Badge>
+  ) : (
+    <Badge variant="success" size="md" dot>
+      В наличии
+    </Badge>
+  );
+
   return (
     <div className={styles.page}>
       <div className={styles.container}>
         <Breadcrumbs items={breadcrumbs} />
 
-        {productMedia.length > 0 && (
-          <Reveal variant="fade-up" delay={40} eager>
-            <ProductGallery
-              items={productMedia}
-              activeIndex={activeMediaIndex}
-              onIndexChange={setActiveMediaIndex}
-              onOpenLightbox={(idx) => {
-                setActiveMediaIndex(idx);
-                setLightboxOpen(true);
-              }}
-            />
-          </Reveal>
-        )}
-
         <div className={styles.layoutGrid}>
           {/* Left Column */}
           <div className={styles.leftCol}>
-            <Reveal variant="fade-up" eager>
-              <div className={styles.heroCard}>
-                <div className={styles.heroContent}>
-                  {catalog && (
-                    <span className={styles.categoryText}>
-                      <Layers size={13} />
-                      <span>{catalog.name}</span>
-                    </span>
-                  )}
+            {productMedia.length > 0 ? (
+              <Reveal variant="fade-up" eager>
+                <ProductGallery
+                  items={productMedia}
+                  activeIndex={activeMediaIndex}
+                  onIndexChange={setActiveMediaIndex}
+                  onOpenLightbox={(idx) => {
+                    setActiveMediaIndex(idx);
+                    setLightboxOpen(true);
+                  }}
+                  overlay={
+                    <div className={styles.mediaOverlay}>
+                      <div className={styles.mediaOverlayTop}>
+                        {categoryLabel}
+                        <div className={styles.badgesRow}>{availabilityBadge}</div>
+                      </div>
+                      <h1 className={styles.mediaTitle}>
+                        <MaskText direction="up" duration={600}>
+                          {service.name}
+                        </MaskText>
+                      </h1>
+                    </div>
+                  }
+                />
+              </Reveal>
+            ) : (
+              <Reveal variant="fade-up" eager>
+                <div className={styles.heroCard}>
+                  <div className={styles.heroContent}>
+                    {categoryLabel}
 
-                  <h1 className={styles.productTitle}>
-                    <MaskText direction="up" duration={600}>
-                      {service.name}
-                    </MaskText>
-                  </h1>
+                    <h1 className={styles.productTitle}>
+                      <MaskText direction="up" duration={600}>
+                        {service.name}
+                      </MaskText>
+                    </h1>
 
-                  <div className={styles.badgesRow}>
-                    {service.out_of_stock ? (
-                      <Badge variant="muted" size="md" dot>
-                        Нет в наличии
-                      </Badge>
-                    ) : (
-                      <Badge variant="success" size="md" dot>
-                        В наличии
-                      </Badge>
-                    )}
+                    <div className={styles.badgesRow}>{availabilityBadge}</div>
                   </div>
                 </div>
-              </div>
-            </Reveal>
+              </Reveal>
+            )}
 
             {service.description && (
               <Reveal variant="fade-up" delay={100} eager className={styles.descriptionSection}>
