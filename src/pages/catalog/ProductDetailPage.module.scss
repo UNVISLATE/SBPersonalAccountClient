@@ -3,52 +3,29 @@
 
 .page {
   width: 100%;
-  padding: 24px 24px 64px;
+  padding: $page-pad-top $page-pad-x $page-pad-bottom;
 
   @include mobile {
-    padding: 16px 16px 48px;
+    padding: $page-pad-top-mobile $page-pad-x-mobile $page-pad-bottom-mobile;
   }
 }
 
 .container {
-  max-width: 1360px;
+  max-width: $page-max-width;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
+  gap: $page-section-gap;
 
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-
-.breadLink {
-  color: var(--color-text-muted);
-  text-decoration: none;
-  transition: color $transition-fast;
-
-  &:hover {
-    color: var(--color-text);
+  @include mobile {
+    gap: $page-section-gap-mobile;
   }
-}
-
-.breadDivider {
-  color: var(--color-text-dim);
-}
-
-.breadCurrent {
-  color: var(--color-text);
-  font-weight: 500;
 }
 
 .layoutGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 20px;
+  gap: $page-grid-gap;
   align-items: start;
 
   @include tablet {
@@ -124,7 +101,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 2px 0;
+  padding: 0 2px;
 }
 
 .descHeader {
@@ -140,9 +117,9 @@
 .descTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--color-text);
   text-transform: uppercase;
 }
@@ -180,7 +157,7 @@
   flex-direction: column;
   gap: 14px;
   position: sticky;
-  top: 84px;
+  top: $sticky-top;
   min-width: 0;
 
   @include tablet {
@@ -571,41 +548,4 @@
   width: 100%;
 }
 
-// ── Empty / Error ───────────────────────────────────────
-.emptyState {
-  @include glass-panel;
-  border-radius: $radius-xl;
-  padding: 56px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-}
 
-.emptyIconWrap {
-  width: 58px;
-  height: 58px;
-  border-radius: $radius-lg;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid $border-glass;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-.emptyTitle {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.emptySubtitle {
-  margin: 0 0 8px;
-  max-width: 360px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
