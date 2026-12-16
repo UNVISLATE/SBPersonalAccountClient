@@ -42,7 +42,6 @@ import {
   CreditCard,
   Wallet,
   Tag,
-  Layers,
 } from "lucide-react";
 import clsx from "clsx";
 import styles from "./ProductDetailPage.module.scss";
@@ -515,25 +514,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 }
               >
                 <div className={styles.heroContent}>
-                  <div className={styles.metaRow}>
-                    {catalog && (
-                      <span className={styles.categoryBadge}>
-                        <Layers size={13} />
-                        <span>{catalog.name}</span>
-                      </span>
-                    )}
-                    <span className={styles.deliveryBadge}>
-                      {service.delivery === "key"
-                        ? "Лицензионный ключ"
-                        : "Автоматическая выдача"}
-                    </span>
-                  </div>
-
                   <h1 className={styles.productTitle}>
                     <MaskText direction="up" duration={600}>
                       {service.name}
                     </MaskText>
                   </h1>
+
+                  {catalog && (
+                    <span className={styles.categoryText}>{catalog.name}</span>
+                  )}
 
                   <div className={styles.badgesRow}>
                     {service.out_of_stock ? (
@@ -542,7 +531,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       </Badge>
                     ) : (
                       <Badge variant="success" size="md" dot>
-                        Работает · В наличии
+                        В наличии
                       </Badge>
                     )}
                   </div>
@@ -554,8 +543,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <Reveal variant="fade-up" delay={60} eager>
                 <ProductGallery
                   items={galleryAttachments}
-                  activeIndex={activeMediaIndex}
-                  onIndexChange={setActiveMediaIndex}
                   onOpen={(idx) => {
                     setActiveMediaIndex(idx);
                     setLightboxOpen(true);

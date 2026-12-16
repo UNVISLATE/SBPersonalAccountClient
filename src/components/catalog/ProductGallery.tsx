@@ -6,43 +6,39 @@ import styles from "./ProductGallery.module.scss";
 
 export interface ProductGalleryProps {
   items: ServiceAttachment[];
-  activeIndex: number;
-  onIndexChange: (index: number) => void;
   onOpen: (index: number) => void;
 }
 
 const AUTOPLAY_MS = 5000;
-const MAX_VISIBLE_THUMBS = 4;
+const PAGE_SIZE = 4;
 
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
   items,
-  activeIndex,
-  onIndexChange,
   onOpen,
 }) => {
+  const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = items.length;
-  const active = count > 0 ? ((activeIndex % count) + count) % count : 0;
+  const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
 
   useEffect(() => {
-    if (count <= 1 || paused) return;
+    if (pageCount <= 1 || paused) return;
     const reducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) return;
-    const timer = window.setInterval(() => {
-      onIndexChange((active + 1) % count);
+    const timer = window.setTimeout(() => {
+      setPage((safePage + 1) % pageCount);
     }, AUTOPLAY_MS);
-    return () => window.clearInterval(timer);
-  }, [active, count, paused, onIndexChange]);
+    return () => window.clearTimeout(timer);
+  }, [pageCount, paused, safePage]);
 
   if (count === 0) return null;
 
-  const pageStart =
-    count > MAX_VISIBLE_THUMBS
-      ? Math.floor(active / MAX_VISIBLE_THUMBS) * MAX_VISIBLE_THUMBS
-      : 0;
-  const visibleThumbs = items.slice(pageStart, pageStart + MAX_VISIBLE_THUMBS);
+  const pages = Array.from({ length: pageCount }, (_, pageIdx) =>
+    items.slice(pageIdx * PAGE_SIZE, pageIdx * PAGE_SIZE + PAGE_SIZE)
+  );
 
   return (
     <section
@@ -53,73 +49,87 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div className={styles.thumbnailsSlider}>
-        {visibleThumbs.map((item, localIdx) => {
-          const actualIdx = pageStart + localIdx;
-          const isActive = actualIdx === active;
-          const isVideo = item.kind === "video";
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={clsx(styles.thumbBtn, isActive && styles.thumbBtnActive)}
-              aria-label={
-                isVideo
-                  ? `Открыть видео ${actualIdx + 1}`
-                  : `Открыть изображение ${actualIdx + 1}`
-              }
-              onClick={() => {
-                onIndexChange(actualIdx);
-                onOpen(actualIdx);
-              }}
+      <div className={styles.viewport}>
+        <div
+          className={styles.track}
+          style={{ transform: `translate3d(-${safePage * 100}%, 0, 0)` }}
+        >
+          {pages.map((pageItems, pageIdx) => (
+            <div
+              key={pageIdx}
+              className={styles.page}
+              aria-hidden={pageIdx !== safePage}
             >
-              {isVideo ? (
-                <div className={styles.videoThumbWrap}>
-                  <video
-                    src={item.url}
-                    className={styles.thumbVideo}
-                    preload="metadata"
-                    muted
-                  />
-                  <div className={styles.videoThumbBadge}>
-                    <Play size={17} fill="currentColor" />
-                  </div>
-                </div>
-              ) : (
-                <img
-                  src={item.url}
-                  alt={item.name || `Скриншот ${actualIdx + 1}`}
-                  className={styles.thumbImg}
-                  loading="lazy"
-                />
-              )}
-            </button>
-          );
-        })}
+              {pageItems.map((item, localIdx) => {
+                const actualIdx = pageIdx * PAGE_SIZE + localIdx;
+                const isVideo = item.kind === "video";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={styles.thumbBtn}
+                    tabIndex={pageIdx === safePage ? 0 : -1}
+                    aria-label={
+                      isVideo
+                        ? `Открыть видео ${actualIdx + 1}`
+                        : `Открыть изображение ${actualIdx + 1}`
+                    }
+                    onClick={() => onOpen(actualIdx)}
+                  >
+                    {isVideo ? (
+                      <div className={styles.videoThumbWrap}>
+                        <video
+                          src={item.url}
+                          className={styles.thumbVideo}
+                          preload="metadata"
+                          muted
+                        />
+                        <div className={styles.videoThumbBadge}>
+                          <Play size={17} fill="currentColor" />
+                        </div>
+                      </div>
+                    ) : (
+                      <img
+                        src={item.url}
+                        alt={item.name || `Скриншот ${actualIdx + 1}`}
+                        className={styles.thumbImg}
+                        loading="lazy"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div
         className={styles.progressRow}
         role="tablist"
-        aria-label="Слайды галереи"
+        aria-label="Страницы галереи"
       >
-        {items.map((item, idx) => {
-          const isActive = idx === active;
+        {pages.map((_, idx) => {
+          const isActive = idx === safePage;
           return (
             <button
-              key={item.id}
+              key={idx}
               type="button"
               role="tab"
               aria-selected={isActive}
-              aria-label={`Слайд ${idx + 1}`}
+              aria-label={`Страница ${idx + 1}`}
               className={clsx(
                 styles.progressSegment,
                 isActive && styles.progressSegmentActive
               )}
-              onClick={() => onIndexChange(idx)}
+              onClick={() => setPage(idx)}
             >
               <span
-                key={isActive ? `fill-${active}` : `idle-${idx}`}
+                key={
+                  isActive
+                    ? `fill-${safePage}-${paused ? "paused" : "run"}`
+                    : `idle-${idx}`
+                }
                 className={clsx(
                   styles.progressFill,
                   isActive && styles.progressFillActive
