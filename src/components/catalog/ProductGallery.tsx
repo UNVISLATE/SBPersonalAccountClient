@@ -1,101 +1,141 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { ServiceAttachment } from "@/api/types";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Play } from "lucide-react";
+import clsx from "clsx";
 import styles from "./ProductGallery.module.scss";
 
 export interface ProductGalleryProps {
   items: ServiceAttachment[];
+  activeIndex: number;
+  onIndexChange: (index: number) => void;
   onOpen: (index: number) => void;
 }
 
+const AUTOPLAY_MS = 5000;
 const MAX_VISIBLE_THUMBS = 4;
 
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
   items,
+  activeIndex,
+  onIndexChange,
   onOpen,
 }) => {
-  const [sliderOffset, setSliderOffset] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = items.length;
+  const active = count > 0 ? ((activeIndex % count) + count) % count : 0;
 
-  if (items.length === 0) return null;
+  useEffect(() => {
+    if (count <= 1 || paused) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) return;
+    const timer = window.setInterval(() => {
+      onIndexChange((active + 1) % count);
+    }, AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+  }, [active, count, paused, onIndexChange]);
 
-  const canSlideLeft = sliderOffset > 0;
-  const canSlideRight = sliderOffset + MAX_VISIBLE_THUMBS < items.length;
-  const visibleThumbs = items.slice(
-    sliderOffset,
-    sliderOffset + MAX_VISIBLE_THUMBS
-  );
+  if (count === 0) return null;
+
+  const pageStart =
+    count > MAX_VISIBLE_THUMBS
+      ? Math.floor(active / MAX_VISIBLE_THUMBS) * MAX_VISIBLE_THUMBS
+      : 0;
+  const visibleThumbs = items.slice(pageStart, pageStart + MAX_VISIBLE_THUMBS);
 
   return (
-    <section className={styles.gallery} aria-label="Галерея товара">
-      <div className={styles.sliderControlsWrap}>
-        {items.length > MAX_VISIBLE_THUMBS && (
-          <button
-            type="button"
-            disabled={!canSlideLeft}
-            className={styles.sliderNavBtn}
-            onClick={() => setSliderOffset((p) => Math.max(0, p - 1))}
-            aria-label="Назад"
-          >
-            <ChevronLeft size={18} />
-          </button>
-        )}
-
-        <div className={styles.thumbnailsSlider}>
-          {visibleThumbs.map((item, localIdx) => {
-            const actualIdx = sliderOffset + localIdx;
-            const isVideo = item.kind === "video";
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={styles.thumbBtn}
-                aria-label={
-                  isVideo
-                    ? `Открыть видео ${actualIdx + 1}`
-                    : `Открыть изображение ${actualIdx + 1}`
-                }
-                onClick={() => onOpen(actualIdx)}
-              >
-                {isVideo ? (
-                  <div className={styles.videoThumbWrap}>
-                    <video
-                      src={item.url}
-                      className={styles.thumbVideo}
-                      preload="metadata"
-                      muted
-                    />
-                    <div className={styles.videoThumbBadge}>
-                      <Play size={17} fill="currentColor" />
-                    </div>
-                  </div>
-                ) : (
-                  <img
+    <section
+      className={styles.gallery}
+      aria-label="Галерея товара"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      <div className={styles.thumbnailsSlider}>
+        {visibleThumbs.map((item, localIdx) => {
+          const actualIdx = pageStart + localIdx;
+          const isActive = actualIdx === active;
+          const isVideo = item.kind === "video";
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={clsx(styles.thumbBtn, isActive && styles.thumbBtnActive)}
+              aria-label={
+                isVideo
+                  ? `Открыть видео ${actualIdx + 1}`
+                  : `Открыть изображение ${actualIdx + 1}`
+              }
+              onClick={() => {
+                onIndexChange(actualIdx);
+                onOpen(actualIdx);
+              }}
+            >
+              {isVideo ? (
+                <div className={styles.videoThumbWrap}>
+                  <video
                     src={item.url}
-                    alt={item.name || `Скриншот ${actualIdx + 1}`}
-                    className={styles.thumbImg}
-                    loading="lazy"
+                    className={styles.thumbVideo}
+                    preload="metadata"
+                    muted
                   />
-                )}
-              </button>
-            );
-          })}
-        </div>
+                  <div className={styles.videoThumbBadge}>
+                    <Play size={17} fill="currentColor" />
+                  </div>
+                </div>
+              ) : (
+                <img
+                  src={item.url}
+                  alt={item.name || `Скриншот ${actualIdx + 1}`}
+                  className={styles.thumbImg}
+                  loading="lazy"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-        {items.length > MAX_VISIBLE_THUMBS && (
-          <button
-            type="button"
-            disabled={!canSlideRight}
-            className={styles.sliderNavBtn}
-            onClick={() =>
-              setSliderOffset((p) =>
-                Math.min(items.length - MAX_VISIBLE_THUMBS, p + 1)
-              )
-            }
-            aria-label="Вперед"
-          >
-            <ChevronRight size={18} />
-          </button>
-        )}
+      <div
+        className={styles.progressRow}
+        role="tablist"
+        aria-label="Слайды галереи"
+      >
+        {items.map((item, idx) => {
+          const isActive = idx === active;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-label={`Слайд ${idx + 1}`}
+              className={clsx(
+                styles.progressSegment,
+                isActive && styles.progressSegmentActive
+              )}
+              onClick={() => onIndexChange(idx)}
+            >
+              <span
+                key={isActive ? `fill-${active}` : `idle-${idx}`}
+                className={clsx(
+                  styles.progressFill,
+                  isActive && styles.progressFillActive
+                )}
+                style={
+                  isActive
+                    ? {
+                        animationDuration: `${AUTOPLAY_MS}ms`,
+                        animationPlayState: paused ? "paused" : "running",
+                      }
+                    : undefined
+                }
+              />
+            </button>
+          );
+        })}
       </div>
     </section>
   );

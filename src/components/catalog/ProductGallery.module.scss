@@ -3,40 +3,12 @@
 
 .gallery {
   width: 100%;
-}
-
-.sliderControlsWrap {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
 }
 
-.sliderNavBtn {
-  width: 32px;
-  height: 32px;
-  border-radius: $radius-full;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid $border-glass;
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background $transition-fast;
-
-  &:hover:not(:disabled) {
-    background: var(--color-accent);
-  }
-
-  &:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-  }
-}
-
 .thumbnailsSlider {
-  flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -62,6 +34,10 @@
   }
 }
 
+.thumbBtnActive {
+  border-color: var(--color-accent);
+}
+
 .thumbImg,
 .thumbVideo {
   width: 100%;
@@ -84,4 +60,54 @@
   justify-content: center;
   background: rgba(0, 0, 0, 0.4);
   color: #ffffff;
+}
+
+.progressRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.progressSegment {
+  flex: 1 1 0;
+  height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: $radius-full;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  cursor: pointer;
+  transition: background $transition-fast;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.progressSegmentActive {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--color-accent-hover);
+}
+
+.progressFillActive {
+  animation-name: galleryProgress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes galleryProgress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
 }

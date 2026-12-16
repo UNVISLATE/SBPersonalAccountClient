@@ -554,6 +554,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <Reveal variant="fade-up" delay={60} eager>
                 <ProductGallery
                   items={galleryAttachments}
+                  activeIndex={activeMediaIndex}
+                  onIndexChange={setActiveMediaIndex}
                   onOpen={(idx) => {
                     setActiveMediaIndex(idx);
                     setLightboxOpen(true);
