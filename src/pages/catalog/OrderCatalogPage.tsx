@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { getServices } from "@/api/endpoints/catalog";
 import type { CatalogCategory, CatalogService } from "@/api/types";
@@ -39,9 +39,53 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
   catalog,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { branding } = useBranding();
-  const [searchQuery, setSearchQuery] = useState("");
+  const urlQuery = searchParams.get("q") ?? "";
+  const [draft, setDraft] = useState<{ locationKey: string; value: string } | null>(null);
+  const searchInput =
+    draft && draft.locationKey === location.key ? draft.value : urlQuery;
+  const appliedQuery = urlQuery.trim();
+  const searchTimerRef = useRef<number | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>("recommended");
+
+  useEffect(
+    () => () => {
+      if (searchTimerRef.current !== null) {
+        window.clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+      }
+    },
+    [location.key]
+  );
+
+  const applyQuery = (next: string) => {
+    setSearchParams(
+      (prev) => {
+        const current = prev.get("q") ?? "";
+        if (current === next) return prev;
+        const nextParams = new URLSearchParams(prev);
+        if (next) nextParams.set("q", next);
+        else nextParams.delete("q");
+        return nextParams;
+      },
+      { replace: true }
+    );
+  };
+
+  const handleSearchChange = (value: string) => {
+    setDraft({ locationKey: location.key, value });
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+    }
+    const next = value.trim();
+    searchTimerRef.current = window.setTimeout(() => {
+      searchTimerRef.current = null;
+      setDraft(null);
+      applyQuery(next);
+    }, 300);
+  };
 
   const serverSort = useMemo(() => {
     if (sortBy === "popularity") return "popular";
@@ -54,6 +98,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
   const {
     data: servicesPages,
     isLoading: isLoadingServices,
+    isFetching: isFetchingServices,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -62,7 +107,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
       "catalog-services",
       "infinite",
       selectedCatalogId ?? "all",
-      searchQuery.trim(),
+      appliedQuery,
       serverSort ?? "default",
     ],
     initialPageParam: 0,
@@ -72,7 +117,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
           catalog_id: selectedCatalogId ?? undefined,
           include_children:
             selectedCatalogId !== null ? true : undefined,
-          q: searchQuery.trim() || undefined,
+          q: appliedQuery || undefined,
           sort: serverSort,
           limit: CATALOG_BATCH_SIZE,
           offset: pageParam,
@@ -89,6 +134,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
     },
     getNextPageParam: (lastPage) =>
       lastPage.has_more ? lastPage.offset + lastPage.items.length : undefined,
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
 
@@ -131,7 +177,8 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
   }, [catalog]);
 
   const handleSelectCategory = (category: CatalogCategory | null) => {
-    navigate(category ? catalogPathUrl(category.slug) : "/catalog");
+    const path = category ? catalogPathUrl(category.slug) : "/catalog";
+    navigate(`${path}${location.search}`);
   };
 
   const isLoading = isLoadingServices;
@@ -147,8 +194,8 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
           <CatalogHero
             catalog={catalog}
             bannerUrl={branding.catalog_banner_url}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            searchQuery={searchInput}
+            onSearchChange={handleSearchChange}
             totalCount={heroTotalCount}
           />
         </Reveal>
@@ -168,6 +215,13 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
               <span className={styles.resultsMeta}>
                 {catalog ? catalog.name : "Все товары"}
                 <span className={styles.resultsCount}> · {heroTotalCount}</span>
+                {isFetchingServices && !isFetchingNextPage && (
+                  <Loader2
+                    size={13}
+                    className={styles.spinIcon}
+                    aria-label="Обновление результатов"
+                  />
+                )}
               </span>
 
               <div className={styles.sortRow}>
@@ -223,7 +277,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
                 </div>
                 <h3 className={styles.emptyTitle}>Товары не найдены</h3>
                 <p className={styles.emptySubtitle}>
-                  {searchQuery
+                  {appliedQuery
                     ? "Попробуйте изменить поисковый запрос или сбросить фильтры категорий"
                     : "В этой категории пока нет доступных предложений"}
                 </p>
