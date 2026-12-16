@@ -1,137 +1,79 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import type { ServiceAttachment } from "@/api/types";
-import { Play } from "lucide-react";
-import clsx from "clsx";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import styles from "./ProductGallery.module.scss";
 
 export interface ProductGalleryProps {
   items: ServiceAttachment[];
-  activeIndex: number;
-  onIndexChange: (index: number) => void;
-  onOpenLightbox: (index: number) => void;
-  overlay?: React.ReactNode;
+  onOpen: (index: number) => void;
 }
 
-const AUTOPLAY_MS = 5000;
+const MAX_VISIBLE_THUMBS = 4;
 
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
   items,
-  activeIndex,
-  onIndexChange,
-  onOpenLightbox,
-  overlay,
+  onOpen,
 }) => {
-  const [paused, setPaused] = useState(false);
-  const pointerStartX = useRef<number | null>(null);
-  const ignoreClickRef = useRef(false);
-  const count = items.length;
-  const active = count > 0 ? ((activeIndex % count) + count) % count : 0;
+  const [sliderOffset, setSliderOffset] = useState(0);
 
-  useEffect(() => {
-    if (count <= 1 || paused) return;
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return;
-    const timer = window.setInterval(() => {
-      onIndexChange((active + 1) % count);
-    }, AUTOPLAY_MS);
-    return () => window.clearInterval(timer);
-  }, [active, count, paused, onIndexChange]);
+  if (items.length === 0) return null;
 
-  if (count === 0) return null;
-
-  const goPrev = () => onIndexChange((active - 1 + count) % count);
-  const goNext = () => onIndexChange((active + 1) % count);
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    pointerStartX.current = event.clientX;
-    ignoreClickRef.current = false;
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    const start = pointerStartX.current;
-    pointerStartX.current = null;
-    if (start === null || count <= 1) return;
-    const delta = event.clientX - start;
-    if (Math.abs(delta) < 40) return;
-    ignoreClickRef.current = true;
-    if (delta < 0) goNext();
-    else goPrev();
-    window.setTimeout(() => {
-      ignoreClickRef.current = false;
-    }, 0);
-  };
-
-  const handlePointerCancel = () => {
-    pointerStartX.current = null;
-  };
+  const canSlideLeft = sliderOffset > 0;
+  const canSlideRight = sliderOffset + MAX_VISIBLE_THUMBS < items.length;
+  const visibleThumbs = items.slice(
+    sliderOffset,
+    sliderOffset + MAX_VISIBLE_THUMBS
+  );
 
   return (
-    <section
-      className={styles.gallery}
-      aria-roledescription="carousel"
-      aria-label="Галерея товара"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
-      <div
-        className={styles.viewport}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onPointerLeave={handlePointerCancel}
-      >
-        <div
-          className={styles.track}
-          style={{ transform: `translate3d(-${active * 100}%, 0, 0)` }}
-        >
-          {items.map((item, idx) => {
+    <section className={styles.gallery} aria-label="Галерея товара">
+      <div className={styles.sliderControlsWrap}>
+        {items.length > MAX_VISIBLE_THUMBS && (
+          <button
+            type="button"
+            disabled={!canSlideLeft}
+            className={styles.sliderNavBtn}
+            onClick={() => setSliderOffset((p) => Math.max(0, p - 1))}
+            aria-label="Назад"
+          >
+            <ChevronLeft size={18} />
+          </button>
+        )}
+
+        <div className={styles.thumbnailsSlider}>
+          {visibleThumbs.map((item, localIdx) => {
+            const actualIdx = sliderOffset + localIdx;
             const isVideo = item.kind === "video";
-            const poster =
-              item.thumb?.url ||
-              (isVideo ? `/api/media/${item.token}.thumb` : undefined);
             return (
               <button
                 key={item.id}
                 type="button"
-                className={styles.slide}
+                className={styles.thumbBtn}
                 aria-label={
                   isVideo
-                    ? `Открыть видео ${idx + 1}`
-                    : `Открыть изображение ${idx + 1}`
+                    ? `Открыть видео ${actualIdx + 1}`
+                    : `Открыть изображение ${actualIdx + 1}`
                 }
-                aria-hidden={idx !== active}
-                tabIndex={idx === active ? 0 : -1}
-                onClick={() => {
-                  if (ignoreClickRef.current) return;
-                  onOpenLightbox(idx);
-                }}
+                onClick={() => onOpen(actualIdx)}
               >
                 {isVideo ? (
-                  <>
+                  <div className={styles.videoThumbWrap}>
                     <video
                       src={item.url}
-                      poster={poster}
-                      className={styles.media}
+                      className={styles.thumbVideo}
                       preload="metadata"
                       muted
-                      playsInline
-                      draggable={false}
                     />
-                    <span className={styles.videoOverlay} aria-hidden="true">
-                      <span className={styles.playCircle}>
-                        <Play size={22} fill="currentColor" />
-                      </span>
-                    </span>
-                  </>
+                    <div className={styles.videoThumbBadge}>
+                      <Play size={17} fill="currentColor" />
+                    </div>
+                  </div>
                 ) : (
                   <img
                     src={item.url}
-                    alt={item.name || `Изображение товара ${idx + 1}`}
-                    className={styles.media}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    draggable={false}
+                    alt={item.name || `Скриншот ${actualIdx + 1}`}
+                    className={styles.thumbImg}
+                    loading="lazy"
                   />
                 )}
               </button>
@@ -139,52 +81,22 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           })}
         </div>
 
-        {count > 1 && (
-          <span className={styles.counter}>
-            {active + 1} / {count}
-          </span>
+        {items.length > MAX_VISIBLE_THUMBS && (
+          <button
+            type="button"
+            disabled={!canSlideRight}
+            className={styles.sliderNavBtn}
+            onClick={() =>
+              setSliderOffset((p) =>
+                Math.min(items.length - MAX_VISIBLE_THUMBS, p + 1)
+              )
+            }
+            aria-label="Вперед"
+          >
+            <ChevronRight size={18} />
+          </button>
         )}
-
-        {overlay && <div className={styles.overlaySlot}>{overlay}</div>}
       </div>
-
-      {count > 1 && (
-        <div className={styles.progressRow} role="tablist" aria-label="Слайды галереи">
-          {items.map((item, idx) => {
-            const isActive = idx === active;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-label={`Слайд ${idx + 1}`}
-                className={clsx(
-                  styles.progressSegment,
-                  isActive && styles.progressSegmentActive
-                )}
-                onClick={() => onIndexChange(idx)}
-              >
-                <span
-                  key={isActive ? `fill-${active}` : `idle-${idx}`}
-                  className={clsx(
-                    styles.progressFill,
-                    isActive && styles.progressFillActive
-                  )}
-                  style={
-                    isActive
-                      ? {
-                          animationDuration: `${AUTOPLAY_MS}ms`,
-                          animationPlayState: paused ? "paused" : "running",
-                        }
-                      : undefined
-                  }
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 };

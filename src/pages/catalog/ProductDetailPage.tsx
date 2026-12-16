@@ -180,11 +180,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     return attachments.filter((a) => a.tag === "gallery");
   }, [attachments]);
 
-  const productMedia = useMemo(() => {
-    if (galleryAttachments.length > 0) return galleryAttachments;
-    return bannerAttachment ? [bannerAttachment] : [];
-  }, [galleryAttachments, bannerAttachment]);
-
   const pricingConfig = useMemo(
     () => (service?.pricing_config || {}) as Record<string, unknown>,
     [service]
@@ -500,23 +495,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
   };
 
-  const categoryLabel = catalog ? (
-    <span className={styles.categoryText}>
-      <Layers size={13} />
-      <span>{catalog.name}</span>
-    </span>
-  ) : null;
-
-  const availabilityBadge = service.out_of_stock ? (
-    <Badge variant="muted" size="md" dot>
-      Нет в наличии
-    </Badge>
-  ) : (
-    <Badge variant="success" size="md" dot>
-      В наличии
-    </Badge>
-  );
-
   return (
     <div className={styles.page}>
       <div className={styles.container}>
@@ -525,46 +503,62 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         <div className={styles.layoutGrid}>
           {/* Left Column */}
           <div className={styles.leftCol}>
-            {productMedia.length > 0 ? (
-              <Reveal variant="fade-up" eager>
+            <Reveal variant="fade-up" eager>
+              <div
+                className={styles.heroCard}
+                style={
+                  bannerUrl
+                    ? {
+                        backgroundImage: `linear-gradient(100deg, rgba(10, 10, 11, 0.95) 20%, rgba(10, 10, 11, 0.78) 62%, rgba(10, 10, 11, 0.45) 100%), url(${bannerUrl})`,
+                      }
+                    : undefined
+                }
+              >
+                <div className={styles.heroContent}>
+                  <div className={styles.metaRow}>
+                    {catalog && (
+                      <span className={styles.categoryBadge}>
+                        <Layers size={13} />
+                        <span>{catalog.name}</span>
+                      </span>
+                    )}
+                    <span className={styles.deliveryBadge}>
+                      {service.delivery === "key"
+                        ? "Лицензионный ключ"
+                        : "Автоматическая выдача"}
+                    </span>
+                  </div>
+
+                  <h1 className={styles.productTitle}>
+                    <MaskText direction="up" duration={600}>
+                      {service.name}
+                    </MaskText>
+                  </h1>
+
+                  <div className={styles.badgesRow}>
+                    {service.out_of_stock ? (
+                      <Badge variant="muted" size="md" dot>
+                        Нет в наличии
+                      </Badge>
+                    ) : (
+                      <Badge variant="success" size="md" dot>
+                        Работает · В наличии
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+
+            {galleryAttachments.length > 0 && (
+              <Reveal variant="fade-up" delay={60} eager>
                 <ProductGallery
-                  items={productMedia}
-                  activeIndex={activeMediaIndex}
-                  onIndexChange={setActiveMediaIndex}
-                  onOpenLightbox={(idx) => {
+                  items={galleryAttachments}
+                  onOpen={(idx) => {
                     setActiveMediaIndex(idx);
                     setLightboxOpen(true);
                   }}
-                  overlay={
-                    <div className={styles.mediaOverlay}>
-                      <div className={styles.mediaOverlayTop}>
-                        {categoryLabel}
-                        <div className={styles.badgesRow}>{availabilityBadge}</div>
-                      </div>
-                      <h1 className={styles.mediaTitle}>
-                        <MaskText direction="up" duration={600}>
-                          {service.name}
-                        </MaskText>
-                      </h1>
-                    </div>
-                  }
                 />
-              </Reveal>
-            ) : (
-              <Reveal variant="fade-up" eager>
-                <div className={styles.heroCard}>
-                  <div className={styles.heroContent}>
-                    {categoryLabel}
-
-                    <h1 className={styles.productTitle}>
-                      <MaskText direction="up" duration={600}>
-                        {service.name}
-                      </MaskText>
-                    </h1>
-
-                    <div className={styles.badgesRow}>{availabilityBadge}</div>
-                  </div>
-                </div>
               </Reveal>
             )}
 
@@ -990,7 +984,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       <MediaLightbox
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
-        items={productMedia.map((a) => ({
+        items={galleryAttachments.map((a) => ({
           id: a.id,
           url: a.url,
           type: (a.kind === "video" ? "video" : "image") as "image" | "video",

@@ -40,19 +40,23 @@
   min-width: 0;
 }
 
-// ── Hero Card ───────────────────────────────────────────
+// ── Hero Card (banner element) ──────────────────────────
 .heroCard {
   position: relative;
   @include glass-panel;
   border-radius: $radius-xl;
-  padding: 26px;
+  padding: 28px;
+  min-height: 210px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
+  background-size: cover;
+  background-position: center;
 
   @include mobile {
     padding: 20px;
+    min-height: 170px;
     border-radius: $radius-lg;
   }
 }
@@ -65,22 +69,30 @@
   gap: 12px;
 }
 
-.categoryText {
-  display: inline-flex;
+.metaRow {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-muted);
-
-  svg {
-    color: var(--color-accent-hover);
-    flex-shrink: 0;
-  }
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.productTitle,
-.mediaTitle {
+.categoryBadge,
+.deliveryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  @include capsule-surface;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.categoryBadge svg {
+  color: var(--color-accent-hover);
+}
+
+.productTitle {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(24px, 3.2vw, 34px);
@@ -88,50 +100,6 @@
   line-height: 1.12;
   color: var(--color-text);
   letter-spacing: -0.02em;
-}
-
-.mediaOverlay {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 26px;
-  background: linear-gradient(
-    180deg,
-    rgba(8, 8, 10, 0.82) 0%,
-    rgba(8, 8, 10, 0.48) 42%,
-    rgba(8, 8, 10, 0.06) 78%
-  );
-
-  .categoryText {
-    color: rgba(255, 255, 255, 0.82);
-  }
-
-  @include mobile {
-    padding: 18px;
-    gap: 8px;
-  }
-}
-
-.mediaOverlayTop {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.mediaTitle {
-  max-width: min(80%, 560px);
-  color: #ffffff;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
-
-  @include mobile {
-    max-width: 100%;
-    font-size: clamp(22px, 7vw, 30px);
-  }
 }
 
 .badgesRow {
