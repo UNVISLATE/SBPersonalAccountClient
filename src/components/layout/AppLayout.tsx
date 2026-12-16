@@ -70,30 +70,26 @@ export const AppLayout: React.FC = () => {
         <footer className={styles.footerWrap}>
           <div className={styles.footerCard}>
             <div className={styles.footerBrand}>
-              <span className={styles.footerDot} aria-hidden="true" />
               <div className={styles.copyright}>
                 © {new Date().getFullYear()} {branding.name}. Все права защищены.
               </div>
               <span className={styles.footerSep} aria-hidden="true">·</span>
-              <span className={styles.poweredBy}>
-                Работает на{" "}
-                <a
-                  href="https://saviorbill.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.poweredLink}
-                >
-                  SaviorBill
-                </a>
+              <a
+                href="https://saviorbill.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.poweredBy}
+              >
+                <span>Работает на</span>
+                <span className={styles.poweredUnderline}>
+                  <span className={styles.poweredBrand}>SaviorBill</span>
+                </span>
                 {(import.meta.env.VITE_APP_VERSION || branding.version) && (
-                  <>
-                    {" "}
-                    <span className={styles.versionTag}>
-                      {import.meta.env.VITE_APP_VERSION || branding.version}
-                    </span>
-                  </>
+                  <span className={styles.versionTag}>
+                    {import.meta.env.VITE_APP_VERSION || branding.version}
+                  </span>
                 )}
-              </span>
+              </a>
             </div>
             <div className={styles.footerLinks}>
               {branding.telegram_channel && (
