@@ -6,6 +6,7 @@
   background: rgba(18, 18, 20, 0.88);
   border-radius: $radius-xl;
   padding: 26px 28px;
+  min-height: 190px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -19,12 +20,14 @@
     align-items: stretch;
     gap: 20px;
     padding: 22px;
+    min-height: 230px;
   }
 
   @include mobile {
     padding: 18px;
     border-radius: $radius-lg;
     gap: 16px;
+    min-height: 220px;
   }
 }
 
