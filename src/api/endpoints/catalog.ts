@@ -4,6 +4,7 @@ import type { CatalogCategory, CatalogService, PageResponse } from "@/api/types"
 
 export interface GetServicesParams {
   catalog_id?: number
+  include_children?: boolean
   limit?: number
   offset?: number
   q?: string
@@ -40,5 +41,12 @@ export const getServices = async (params?: GetServicesParams): Promise<PageRespo
 
 export const getService = async (id: number): Promise<CatalogService> => {
   const res = await api.get<CatalogService>(`/catalog/services/${id}`)
+  return normalizeServiceMedia(res)
+}
+
+export const getServiceBySlug = async (slug: string): Promise<CatalogService> => {
+  const res = await api.get<CatalogService>(
+    `/catalog/services/by-slug/${encodeURIComponent(slug)}`
+  )
   return normalizeServiceMedia(res)
 }

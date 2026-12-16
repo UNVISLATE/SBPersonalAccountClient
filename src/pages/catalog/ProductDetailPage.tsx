@@ -1,11 +1,11 @@
-import React, { useState, useMemo, useRef } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Select } from "@unvislate/sbui-sdk/components/form/Select";
 import { api, ApiError } from "@/api/client";
-import { getCategories, getService } from "@/api/endpoints/catalog";
+import { getCategories, getService, getServiceBySlug } from "@/api/endpoints/catalog";
 import { getProviders, createInvoice } from "@/api/endpoints/purchases";
 import type { PaymentProvider, ServiceAttachment } from "@/api/types";
 import { useAuth } from "@/hooks/use-auth";
@@ -17,6 +17,11 @@ import {
   waitForPaymentUrl,
 } from "@/lib/async-operations";
 import { formatCurrency } from "@/lib/format";
+import {
+  catalogPathUrl,
+  getCategoryChain,
+  servicePathUrl,
+} from "@/lib/catalog-paths";
 import { MaskText, Reveal, Skeleton } from "@/components/motion";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
@@ -100,9 +105,17 @@ function flattenTiers(rawTiers: ServiceTier[]): FlatTier[] {
   return result;
 }
 
-export const ProductDetailPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+export interface ProductDetailPageProps {
+  serviceSlug?: string;
+  legacyId?: number;
+}
+
+export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
+  serviceSlug,
+  legacyId,
+}) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const { user, isAuthenticated, refreshUser } = useAuth();
   const { branding } = useBranding();
@@ -131,12 +144,13 @@ export const ProductDetailPage: React.FC = () => {
   const purchaseIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
   const providerIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
 
-  const serviceId = Number(id);
-
   const { data: service, isLoading, error } = useQuery({
-    queryKey: ["catalog-service", id],
-    queryFn: () => getService(serviceId),
-    enabled: Boolean(id) && !Number.isNaN(serviceId),
+    queryKey: ["catalog-service", serviceSlug ?? legacyId],
+    queryFn: () =>
+      serviceSlug
+        ? getServiceBySlug(serviceSlug)
+        : getService(Number(legacyId)),
+    enabled: Boolean(serviceSlug) || typeof legacyId === "number",
   });
 
   const { data: categories = [] } = useQuery({
@@ -163,10 +177,27 @@ export const ProductDetailPage: React.FC = () => {
     enabled: isAuthenticated,
   });
 
-  const category = useMemo(() => {
-    if (!service?.catalog_id) return null;
-    return categories.find((c) => c.id === service.catalog_id) || null;
-  }, [service, categories]);
+  const categoryChain = useMemo(
+    () => getCategoryChain(categories, service?.catalog_id),
+    [service?.catalog_id, categories]
+  );
+
+  const canonicalPath = useMemo(() => {
+    if (!service) return null;
+    if (service.catalog_id && categoryChain.length === 0) return null;
+    return servicePathUrl(
+      { id: service.id, slug: service.slug, catalog_id: service.catalog_id },
+      categories
+    );
+  }, [service, categoryChain.length, categories]);
+
+  useEffect(() => {
+    if (!canonicalPath) return;
+    const current = location.pathname.replace(/\/+$/, "") || "/";
+    if (current !== canonicalPath) {
+      navigate(`${canonicalPath}${location.search}`, { replace: true });
+    }
+  }, [canonicalPath, location.pathname, location.search, navigate]);
 
   const attachments: ServiceAttachment[] = useMemo(
     () => service?.attachments || [],
@@ -359,7 +390,8 @@ export const ProductDetailPage: React.FC = () => {
   const validateCheckoutReady = (): boolean => {
     if (!isAuthenticated) {
       toast.info("Войдите в аккаунт для оформления заказа");
-      navigate(`/login?from=/catalog/${id}`);
+      const from = encodeURIComponent(location.pathname + location.search);
+      navigate(`/login?from=${from}`);
       return false;
     }
 
@@ -547,15 +579,18 @@ export const ProductDetailPage: React.FC = () => {
           <Link to="/catalog" className={styles.breadLink}>
             Каталог
           </Link>
+          {categoryChain.map((cat, idx) => {
+            const slugPath = categoryChain.slice(0, idx + 1).map((c) => c.slug);
+            return (
+              <React.Fragment key={cat.id}>
+                <ChevronRight size={13} className={styles.breadDivider} />
+                <Link to={catalogPathUrl(slugPath)} className={styles.breadLink}>
+                  {cat.name}
+                </Link>
+              </React.Fragment>
+            );
+          })}
           <ChevronRight size={13} className={styles.breadDivider} />
-          {category && (
-            <>
-              <Link to={`/catalog?cat=${category.id}`} className={styles.breadLink}>
-                {category.name}
-              </Link>
-              <ChevronRight size={13} className={styles.breadDivider} />
-            </>
-          )}
           <span className={styles.breadCurrent}>{service.name}</span>
         </nav>
 
@@ -579,10 +614,12 @@ export const ProductDetailPage: React.FC = () => {
             <Reveal variant="fade-up" eager>
               <div className={styles.heroCard}>
                 <div className={styles.heroContent}>
-                  {category && (
+                  {categoryChain.length > 0 && (
                     <span className={styles.categoryText}>
                       <Layers size={13} />
-                      <span>{category.name}</span>
+                      <span>
+                        {categoryChain.map((cat) => cat.name).join(" / ")}
+                      </span>
                     </span>
                   )}
 

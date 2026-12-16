@@ -15,11 +15,8 @@ const ProfilePage = lazy(() =>
 const OrderPage = lazy(() =>
   import("@/pages/profile/OrderPage").then((m) => ({ default: m.OrderPage }))
 );
-const OrderCatalogPage = lazy(() =>
-  import("@/pages/catalog/OrderCatalogPage").then((m) => ({ default: m.OrderCatalogPage }))
-);
-const ProductDetailPage = lazy(() =>
-  import("@/pages/catalog/ProductDetailPage").then((m) => ({ default: m.ProductDetailPage }))
+const CatalogRoutePage = lazy(() =>
+  import("@/pages/catalog/CatalogRoutePage").then((m) => ({ default: m.CatalogRoutePage }))
 );
 const NotFoundPage = lazy(() =>
   import("@/pages/errors/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
@@ -79,15 +76,15 @@ export const router = createBrowserRouter([
         path: "catalog",
         element: (
           <Suspense fallback={<PageLoader />}>
-            <OrderCatalogPage />
+            <CatalogRoutePage />
           </Suspense>
         ),
       },
       {
-        path: "catalog/:id",
+        path: "catalog/*",
         element: (
           <Suspense fallback={<PageLoader />}>
-            <ProductDetailPage />
+            <CatalogRoutePage />
           </Suspense>
         ),
       },

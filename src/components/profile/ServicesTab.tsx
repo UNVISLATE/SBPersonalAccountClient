@@ -381,7 +381,10 @@ export const ServicesTab: React.FC = () => {
       setRenewModalSvc(svc);
       return;
     }
-    navigate(`/catalog/${svc.service_id}`);
+    const productRef = cat?.slug
+      ? encodeURIComponent(cat.slug)
+      : String(svc.service_id);
+    navigate(`/catalog/${productRef}`);
     toast.info("Выберите период или тариф для продления услуги");
   };
 

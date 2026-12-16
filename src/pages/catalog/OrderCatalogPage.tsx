@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { getCategories, getServices } from "@/api/endpoints/catalog";
@@ -11,7 +11,14 @@ import { CatalogHero } from "@/components/catalog/CatalogHero";
 import { CategoryBar } from "@/components/catalog/CategoryBar";
 import { ServiceCard } from "@/components/catalog/ServiceCard";
 import {
+  catalogPathUrl,
+  getCategorySlugPath,
+  resolveCatalogChain,
+  servicePathUrl,
+} from "@/lib/catalog-paths";
+import {
   ArrowUpDown,
+  ChevronRight,
   CircleDollarSign,
   Clock,
   Flame,
@@ -27,17 +34,15 @@ type SortOption = "recommended" | "newest" | "popularity" | "price_asc" | "price
 const CATALOG_BATCH_SIZE = 10;
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
-export const OrderCatalogPage: React.FC = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { branding } = useBranding();
-  const urlCatId = searchParams.get("cat");
-  const selectedCatId: number | "all" = useMemo(() => {
-    if (!urlCatId) return "all";
-    const n = Number(urlCatId);
-    return Number.isFinite(n) && n > 0 ? n : "all";
-  }, [urlCatId]);
+export interface OrderCatalogPageProps {
+  categoryPath?: string[];
+}
 
-  const [selectedSubCatId, setSelectedSubCatId] = useState<number | "all">("all");
+export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
+  categoryPath = [],
+}) => {
+  const navigate = useNavigate();
+  const { branding } = useBranding();
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("recommended");
 
@@ -59,21 +64,19 @@ export const OrderCatalogPage: React.FC = () => {
     staleTime: 60_000,
   });
 
-  const rootCategories = useMemo(
-    () => categories.filter((c) => !c.parent_id),
-    [categories]
+  const categoryChain = useMemo(
+    () => resolveCatalogChain(categories, categoryPath),
+    [categories, categoryPath]
   );
-
-  const subCategories = useMemo(() => {
-    if (selectedCatId === "all") return [];
-    return categories.filter((c) => c.parent_id === selectedCatId);
-  }, [categories, selectedCatId]);
-
-  const backendCatalogId = useMemo(() => {
-    if (selectedSubCatId !== "all") return selectedSubCatId;
-    if (selectedCatId !== "all" && subCategories.length === 0) return selectedCatId;
-    return undefined;
-  }, [selectedCatId, selectedSubCatId, subCategories.length]);
+  const activeCategory = useMemo(() => {
+    if (!categoryChain || categoryChain.length === 0) return null;
+    return categoryChain[categoryChain.length - 1];
+  }, [categoryChain]);
+  const activeChainIds = useMemo(
+    () => (categoryChain ?? []).map((cat) => cat.id),
+    [categoryChain]
+  );
+  const selectedCatalogId = activeCategory?.id ?? null;
 
   const {
     data: servicesPages,
@@ -85,7 +88,7 @@ export const OrderCatalogPage: React.FC = () => {
     queryKey: [
       "catalog-services",
       "infinite",
-      backendCatalogId ?? "all",
+      selectedCatalogId ?? "all",
       searchQuery.trim(),
       serverSort ?? "default",
     ],
@@ -93,7 +96,9 @@ export const OrderCatalogPage: React.FC = () => {
     queryFn: async ({ pageParam }) => {
       try {
         return await getServices({
-          catalog_id: backendCatalogId,
+          catalog_id: selectedCatalogId ?? undefined,
+          include_children:
+            selectedCatalogId !== null ? true : undefined,
           q: searchQuery.trim() || undefined,
           sort: serverSort,
           limit: CATALOG_BATCH_SIZE,
@@ -135,64 +140,54 @@ export const OrderCatalogPage: React.FC = () => {
 
   const totalAvailable = servicesPages?.pages?.[0]?.total ?? services.length;
 
-  const activeCategory = useMemo(() => {
-    if (selectedCatId === "all") return null;
-    return categories.find((c) => c.id === selectedCatId) || null;
-  }, [categories, selectedCatId]);
-
   const categoryMap = useMemo(() => {
     const map = new Map<number, CatalogCategory>();
     for (const c of categories) map.set(c.id, c);
     return map;
   }, [categories]);
 
-  const filteredServices = useMemo(() => {
-    return services.filter((svc) => {
-      if (selectedSubCatId !== "all") {
-        if (svc.catalog_id !== selectedSubCatId) return false;
-      } else if (selectedCatId !== "all") {
-        const matchesRoot = svc.catalog_id === selectedCatId;
-        const matchesChild = subCategories.some((sc) => sc.id === svc.catalog_id);
-        if (!matchesRoot && !matchesChild) return false;
-      }
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const nameMatch = svc.name.toLowerCase().includes(q);
-        const descMatch = svc.description ? svc.description.toLowerCase().includes(q) : false;
-        if (!nameMatch && !descMatch) return false;
-      }
-
-      return true;
-    });
-  }, [services, selectedCatId, selectedSubCatId, subCategories, searchQuery]);
-
-  const handleSelectRoot = (id: number | "all") => {
-    setSelectedSubCatId("all");
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (id === "all") {
-          next.delete("cat");
-        } else {
-          next.set("cat", String(id));
-        }
-        return next;
-      },
-      { replace: true }
-    );
+  const handleSelectCategory = (category: CatalogCategory | null) => {
+    if (!category) {
+      navigate("/catalog");
+      return;
+    }
+    const slugs = getCategorySlugPath(categories, category.id);
+    navigate(catalogPathUrl(slugs));
   };
 
   const isLoading = isLoadingCats || isLoadingServices;
   const defaultCurrency = branding.currency || "RUB";
-  const heroTotalCount =
-    selectedCatId === "all" && !searchQuery.trim()
-      ? totalAvailable
-      : filteredServices.length;
+  const heroTotalCount = totalAvailable;
 
   return (
     <div className={styles.page}>
       <div className={styles.container}>
+        {categoryChain && categoryChain.length > 0 && (
+          <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
+            <Link to="/catalog" className={styles.breadLink}>
+              Каталог
+            </Link>
+            {categoryChain.map((cat, idx) => {
+              const isLast = idx === categoryChain.length - 1;
+              const url = catalogPathUrl(
+                categoryChain.slice(0, idx + 1).map((c) => c.slug)
+              );
+              return (
+                <React.Fragment key={cat.id}>
+                  <ChevronRight size={13} className={styles.breadDivider} />
+                  {isLast ? (
+                    <span className={styles.breadCurrent}>{cat.name}</span>
+                  ) : (
+                    <Link to={url} className={styles.breadLink}>
+                      {cat.name}
+                    </Link>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </nav>
+        )}
+
         <Reveal variant="fade-up" eager>
           <CatalogHero
             activeCategory={activeCategory}
@@ -206,13 +201,10 @@ export const OrderCatalogPage: React.FC = () => {
         <div className={styles.contentLayout}>
           <aside className={styles.sidebar} aria-label="Категории каталога">
             <CategoryBar
-              rootCategories={rootCategories}
-              subCategories={subCategories}
-              selectedCatId={selectedCatId}
-              selectedSubCatId={selectedSubCatId}
+              categories={categories}
+              activeChainIds={activeChainIds}
               totalServicesCount={totalAvailable}
-              onSelectRoot={handleSelectRoot}
-              onSelectSub={setSelectedSubCatId}
+              onSelectCategory={handleSelectCategory}
             />
           </aside>
 
@@ -269,7 +261,7 @@ export const OrderCatalogPage: React.FC = () => {
                   <Skeleton key={idx} height={330} rounded="xl" />
                 ))}
               </div>
-            ) : filteredServices.length === 0 ? (
+            ) : services.length === 0 ? (
               <Reveal variant="fade-up" eager className={styles.emptyState}>
                 <div className={styles.emptyIconWrap}>
                   <PackageX size={28} />
@@ -284,7 +276,7 @@ export const OrderCatalogPage: React.FC = () => {
             ) : (
               <>
                 <div className={styles.productsGrid}>
-                  {filteredServices.map((svc) => (
+                  {services.map((svc) => (
                     <motion.div
                       key={svc.id}
                       initial={{ opacity: 0, y: 16 }}
@@ -294,6 +286,7 @@ export const OrderCatalogPage: React.FC = () => {
                       <ServiceCard
                         service={svc}
                         categoryName={svc.catalog_id ? categoryMap.get(svc.catalog_id)?.name : null}
+                        to={servicePathUrl(svc, categories)}
                         defaultCurrency={defaultCurrency}
                       />
                     </motion.div>

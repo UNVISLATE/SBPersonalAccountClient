@@ -218,3 +218,13 @@
   color: var(--color-text);
   font-weight: 600;
 }
+
+.subGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.catBranch {
+  color: var(--color-text);
+}

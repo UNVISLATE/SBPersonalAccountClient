@@ -198,3 +198,31 @@
   animation: spin 0.9s linear infinite;
   color: var(--color-accent);
 }
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.breadLink {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color $transition-fast;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.breadDivider {
+  color: var(--color-text-dim);
+  flex-shrink: 0;
+}
+
+.breadCurrent {
+  color: var(--color-text);
+  font-weight: 500;
+}

@@ -9,12 +9,14 @@ import styles from "./ServiceCard.module.scss";
 export interface ServiceCardProps {
   service: CatalogService;
   categoryName?: string | null;
+  to?: string;
   defaultCurrency: string;
 }
 
 export const ServiceCard: React.FC<ServiceCardProps> = ({
   service,
   categoryName,
+  to,
   defaultCurrency,
 }) => {
   // Strict tag check: ONLY card tag applies to the card!
@@ -73,10 +75,11 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
       : defaultArtUrl;
 
   const currency = service.currency || defaultCurrency;
+  const href = to || `/catalog/${service.slug || service.id}`;
 
   return (
     <Link
-      to={`/catalog/${service.id}`}
+      to={href}
       className={styles.card}
       data-reveal-item
       onMouseEnter={handleMouseEnter}
