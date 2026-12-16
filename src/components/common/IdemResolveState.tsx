@@ -20,7 +20,7 @@ export interface IdemResolveErrorProps {
 export const IdemResolveError: React.FC<IdemResolveErrorProps> = ({
   message,
   fallbackTo = "/profile/payments",
-  fallbackLabel = "К покупкам",
+  fallbackLabel = "К платежам",
 }) => (
   <div className={styles.card} role="alert">
     <div className={styles.iconWrap}>

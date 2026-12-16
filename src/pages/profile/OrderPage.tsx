@@ -220,7 +220,7 @@ export const OrderPage: React.FC = () => {
           <IdemResolveError
             message={alias.error}
             fallbackTo="/profile/payments"
-            fallbackLabel="К покупкам"
+            fallbackLabel="К платежам"
           />
         </div>
       </div>
@@ -234,7 +234,7 @@ export const OrderPage: React.FC = () => {
           <IdemResolveError
             message="Ссылка не указывает на платёж"
             fallbackTo="/profile/payments"
-            fallbackLabel="К покупкам"
+            fallbackLabel="К платежам"
           />
         </div>
       </div>
@@ -248,7 +248,7 @@ export const OrderPage: React.FC = () => {
           <IdemResolveError
             message="Некорректный идентификатор платежа"
             fallbackTo="/profile/payments"
-            fallbackLabel="К покупкам"
+            fallbackLabel="К платежам"
           />
         </div>
       </div>
@@ -293,7 +293,7 @@ export const OrderPage: React.FC = () => {
               </Button>
               <Link to="/profile/payments">
                 <Button variant="secondary" size="md">
-                  К покупкам
+                  К платежам
                 </Button>
               </Link>
             </div>
@@ -439,10 +439,10 @@ export const OrderPage: React.FC = () => {
           </Link>
           <span className={styles.breadSep}>/</span>
           <Link to="/profile/payments" className={styles.breadLink}>
-            Покупки
+            Платежи
           </Link>
           <span className={styles.breadSep}>/</span>
-          <span className={styles.breadCurrent}>Покупка #{payment.id}</span>
+          <span className={styles.breadCurrent}>Платёж #{payment.id}</span>
         </nav>
 
         <section className={styles.heroCard}>
@@ -450,7 +450,7 @@ export const OrderPage: React.FC = () => {
             <div className={styles.heroTitleWrap}>
               <span className={styles.eyebrow}>
                 <ShoppingBag size={13} />
-                Покупка · Платёж #{payment.id}
+                Заказ · Платёж #{payment.id}
               </span>
               <h1 className={styles.title}>{pageTitle}</h1>
               <div className={styles.heroMeta}>
@@ -523,7 +523,7 @@ export const OrderPage: React.FC = () => {
                 to={`/profile/payments?id=${payment.id}`}
                 className={styles.inlineLink}
               >
-                Открыть в покупках
+                Открыть в платежах
               </Link>
             </div>
             <dl className={styles.details}>

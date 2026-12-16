@@ -1,5 +1,4 @@
 import React from "react";
-import { createPortal } from "react-dom";
 import {
   Activity,
   Bell,
@@ -17,7 +16,6 @@ export type NotificationsTab = "unread" | "all";
 
 export interface NotificationsPanelProps {
   isOpen: boolean;
-  panelRef: React.RefObject<HTMLDivElement | null>;
   items: AppNotification[];
   unreadCount: number;
   tab: NotificationsTab;
@@ -46,7 +44,6 @@ function categoryIcon(category: AppNotification["category"]) {
 
 export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   isOpen,
-  panelRef,
   items,
   unreadCount,
   tab,
@@ -54,14 +51,13 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onClose,
   onItemClick,
 }) => {
-  if (!isOpen || typeof document === "undefined") return null;
+  if (!isOpen) return null;
 
   const visible =
     tab === "unread" ? items.filter((item) => !item.read) : items;
 
-  return createPortal(
+  return (
     <div
-      ref={panelRef}
       className={styles.panel}
       role="dialog"
       aria-label="Уведомления"
@@ -146,7 +142,6 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           ))
         )}
       </div>
-    </div>,
-    document.body
+    </div>
   );
 };

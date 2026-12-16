@@ -162,7 +162,7 @@ export const BentoStats: React.FC<BentoStatsProps> = ({
       {/* Col 2: Static Metrics Stack (strictly NO hover effects) */}
       <div className={styles.metricsCard}>
         <div className={styles.metricRow}>
-          <span className={styles.metricLabel}>Всего покупок</span>
+          <span className={styles.metricLabel}>Всего платежей</span>
           <span className={styles.metricValue}>{purchasesCount}</span>
         </div>
         <div className={styles.metricRow}>

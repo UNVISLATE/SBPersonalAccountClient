@@ -1,7 +1,8 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { CapsuleTabs, MaskText } from "@/components/motion";
 import { Button } from "@/components/ui/Button/Button";
-import { Plus, Tag, User, Key, ShoppingBag, Users } from "lucide-react";
+import { ChevronRight, Plus, Tag, User, Key, Receipt, Users } from "lucide-react";
 import styles from "./ProfileHeader.module.scss";
 
 export type ProfileTabId = "profile" | "services" | "purchases" | "referral";
@@ -37,8 +38,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     },
     {
       id: "purchases",
-      label: "Покупки",
-      icon: <ShoppingBag size={15} />,
+      label: "Платежи",
+      icon: <Receipt size={15} />,
       badge: purchasesCount > 0 ? purchasesCount : undefined,
     },
     {
@@ -48,12 +49,33 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       badge: referralsCount && referralsCount > 0 ? referralsCount : undefined,
     },
   ];
+  const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.label;
 
   return (
     <div className={styles.header}>
       <div className={styles.topRow}>
         <div className={styles.titleBlock}>
-          <span className={styles.eyebrow}>Личный кабинет</span>
+          <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
+            <Link to="/catalog" className={styles.breadLink}>
+              Главная
+            </Link>
+            <ChevronRight size={13} className={styles.breadDivider} />
+            {activeTab === "profile" ? (
+              <span className={styles.breadCurrent}>Личный кабинет</span>
+            ) : (
+              <>
+                <Link to="/profile" className={styles.breadLink}>
+                  Личный кабинет
+                </Link>
+                {activeTabLabel && (
+                  <>
+                    <ChevronRight size={13} className={styles.breadDivider} />
+                    <span className={styles.breadCurrent}>{activeTabLabel}</span>
+                  </>
+                )}
+              </>
+            )}
+          </nav>
           <h1 className={styles.title}>
             <MaskText direction="up" duration={600}>
               Добро пожаловать, @{login}!

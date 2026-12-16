@@ -241,7 +241,7 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
       <IdemResolveError
         message={alias.error}
         fallbackTo="/profile/payments"
-        fallbackLabel="К покупкам"
+        fallbackLabel="К платежам"
       />
     );
   }
@@ -353,7 +353,7 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
     <>
     <section className={styles.sectionCard}>
       <div className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle}>ИСТОРИЯ ПОКУПОК</h2>
+        <h2 className={styles.sectionTitle}>ИСТОРИЯ ПЛАТЕЖЕЙ</h2>
         <p className={styles.sectionSubtitle}>
           Все ваши пополнения баланса и прямые оплаты заказов
         </p>
@@ -370,7 +370,7 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
           <div className={styles.emptyIconWrap}>
             <ShoppingBag size={26} />
           </div>
-          <h3 className={styles.emptyTitle}>История покупок пуста</h3>
+          <h3 className={styles.emptyTitle}>История платежей пуста</h3>
           <p className={styles.emptySubtitle}>
             Здесь будут отображаться все ваши платежи, счета и пополнения баланса
           </p>

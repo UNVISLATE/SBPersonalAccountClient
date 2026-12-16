@@ -47,7 +47,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   const [notificationsTab, setNotificationsTab] = useState<NotificationsTab>("unread")
   const dropdownRef = useRef<HTMLDivElement>(null)
   const notificationsWrapRef = useRef<HTMLDivElement>(null)
-  const notificationsPanelRef = useRef<HTMLDivElement>(null)
   const { items: notifications, unreadCount, markRead } = useNotifications(
     user?.id ?? null
   )
@@ -72,10 +71,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
     if (!notificationsOpen) return
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node
-      if (
-        !notificationsWrapRef.current?.contains(target) &&
-        !notificationsPanelRef.current?.contains(target)
-      ) {
+      if (!notificationsWrapRef.current?.contains(target)) {
         setNotificationsOpen(false)
       }
     }
@@ -164,6 +160,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
                       </span>
                     )}
                   </button>
+                  <NotificationsPanel
+                    isOpen={notificationsOpen && isAuthenticated}
+                    items={notifications}
+                    unreadCount={unreadCount}
+                    tab={notificationsTab}
+                    onTabChange={setNotificationsTab}
+                    onClose={() => setNotificationsOpen(false)}
+                    onItemClick={handleNotificationClick}
+                  />
                 </div>
 
                 {/* Balance + Bonus + TopUp */}
@@ -267,17 +272,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
           </div>
         </header>
       </div>
-
-      <NotificationsPanel
-        isOpen={notificationsOpen && isAuthenticated}
-        panelRef={notificationsPanelRef}
-        items={notifications}
-        unreadCount={unreadCount}
-        tab={notificationsTab}
-        onTabChange={setNotificationsTab}
-        onClose={() => setNotificationsOpen(false)}
-        onItemClick={handleNotificationClick}
-      />
 
       {/* Mobile Full-Screen Overlay Menu */}
       <AnimatePresence>

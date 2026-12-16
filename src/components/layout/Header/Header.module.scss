@@ -180,10 +180,10 @@
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 6px 0 12px;
+  padding: 0 6px 0 11px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid $border-glass;
-  border-radius: $radius-full;
+  border-radius: $radius-sm;
 
   @include mobile {
     display: none;
@@ -247,8 +247,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px 4px 4px;
-  border-radius: $radius-full;
+  height: 36px;
+  padding: 3px 10px 3px 3px;
+  border-radius: $radius-sm;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid $border-glass;
   cursor: pointer;

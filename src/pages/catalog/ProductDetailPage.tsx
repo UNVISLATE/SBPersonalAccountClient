@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Input } from "@/components/ui/Input/Input";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
+import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { OrderCheckoutModal } from "@/components/modals/OrderCheckoutModal";
 import {
   SbuiOrderForm,
@@ -31,10 +32,8 @@ import {
 import { toast } from "sonner";
 import {
   ChevronRight,
-  ChevronLeft,
   Sparkles,
   Plus,
-  Play,
   CreditCard,
   Wallet,
   Tag,
@@ -110,7 +109,6 @@ export const ProductDetailPage: React.FC = () => {
   const { openTopUp } = useClientLayout();
 
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
-  const [sliderOffset, setSliderOffset] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const [selectedTier, setSelectedTier] = useState<string | null>(null);
@@ -182,6 +180,11 @@ export const ProductDetailPage: React.FC = () => {
   const galleryAttachments = useMemo(() => {
     return attachments.filter((a) => a.tag === "gallery");
   }, [attachments]);
+
+  const productMedia = useMemo(() => {
+    if (galleryAttachments.length > 0) return galleryAttachments;
+    return bannerAttachment ? [bannerAttachment] : [];
+  }, [galleryAttachments, bannerAttachment]);
 
   const pricingConfig = useMemo(
     () => (service?.pricing_config || {}) as Record<string, unknown>,
@@ -537,14 +540,6 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
-  const maxVisibleThumbs = 4;
-  const canSlideLeft = sliderOffset > 0;
-  const canSlideRight = sliderOffset + maxVisibleThumbs < galleryAttachments.length;
-  const visibleThumbs = galleryAttachments.slice(
-    sliderOffset,
-    sliderOffset + maxVisibleThumbs
-  );
-
   return (
     <div className={styles.page}>
       <div className={styles.container}>
@@ -564,35 +559,32 @@ export const ProductDetailPage: React.FC = () => {
           <span className={styles.breadCurrent}>{service.name}</span>
         </nav>
 
+        {productMedia.length > 0 && (
+          <Reveal variant="fade-up" delay={40} eager>
+            <ProductGallery
+              items={productMedia}
+              activeIndex={activeMediaIndex}
+              onIndexChange={setActiveMediaIndex}
+              onOpenLightbox={(idx) => {
+                setActiveMediaIndex(idx);
+                setLightboxOpen(true);
+              }}
+            />
+          </Reveal>
+        )}
+
         <div className={styles.layoutGrid}>
           {/* Left Column */}
           <div className={styles.leftCol}>
             <Reveal variant="fade-up" eager>
-              <div
-                className={styles.heroCard}
-                style={
-                  bannerUrl
-                    ? {
-                        backgroundImage: `linear-gradient(100deg, rgba(10, 10, 11, 0.95) 20%, rgba(10, 10, 11, 0.78) 62%, rgba(10, 10, 11, 0.45) 100%), url(${bannerUrl})`,
-                      }
-                    : undefined
-                }
-              >
-                {!bannerUrl && <div className={styles.gridOverlay} aria-hidden="true" />}
+              <div className={styles.heroCard}>
                 <div className={styles.heroContent}>
-                  <div className={styles.metaRow}>
-                    {category && (
-                      <span className={styles.categoryBadge}>
-                        <Layers size={13} />
-                        <span>{category.name}</span>
-                      </span>
-                    )}
-                    <span className={styles.deliveryBadge}>
-                      {service.delivery === "key"
-                        ? "Лицензионный ключ"
-                        : "Автоматическая выдача"}
+                  {category && (
+                    <span className={styles.categoryText}>
+                      <Layers size={13} />
+                      <span>{category.name}</span>
                     </span>
-                  </div>
+                  )}
 
                   <h1 className={styles.productTitle}>
                     <MaskText direction="up" duration={600}>
@@ -607,101 +599,13 @@ export const ProductDetailPage: React.FC = () => {
                       </Badge>
                     ) : (
                       <Badge variant="success" size="md" dot>
-                        Работает · В наличии
+                        В наличии
                       </Badge>
                     )}
                   </div>
                 </div>
               </div>
             </Reveal>
-
-            {galleryAttachments.length > 0 && (
-              <Reveal variant="fade-up" delay={60} eager className={styles.mediaSection}>
-                <div className={styles.sliderControlsWrap}>
-                  {galleryAttachments.length > maxVisibleThumbs && (
-                    <button
-                      type="button"
-                      disabled={!canSlideLeft}
-                      className={styles.sliderNavBtn}
-                      onClick={() => setSliderOffset((p) => Math.max(0, p - 1))}
-                      aria-label="Назад"
-                    >
-                      <ChevronLeft size={18} />
-                    </button>
-                  )}
-
-                  <div className={styles.thumbnailsSlider}>
-                    {visibleThumbs.map((item, localIdx) => {
-                      const actualIdx = sliderOffset + localIdx;
-                      const isVideo = item.kind === "video";
-
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={styles.thumbBtn}
-                          onClick={() => {
-                            setActiveMediaIndex(actualIdx);
-                            setLightboxOpen(true);
-                          }}
-                        >
-                          {isVideo ? (
-                            <div className={styles.videoThumbWrap}>
-                              <video
-                                src={item.url}
-                                className={styles.thumbVideo}
-                                preload="metadata"
-                                muted
-                              />
-                              <div className={styles.videoThumbBadge}>
-                                <Play size={17} fill="currentColor" />
-                              </div>
-                            </div>
-                          ) : (
-                            <img
-                              src={item.url}
-                              alt={`Скриншот ${actualIdx + 1}`}
-                              className={styles.thumbImg}
-                              loading="lazy"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {galleryAttachments.length > maxVisibleThumbs && (
-                    <button
-                      type="button"
-                      disabled={!canSlideRight}
-                      className={styles.sliderNavBtn}
-                      onClick={() =>
-                        setSliderOffset((p) =>
-                          Math.min(galleryAttachments.length - maxVisibleThumbs, p + 1)
-                        )
-                      }
-                      aria-label="Вперед"
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  )}
-                </div>
-              </Reveal>
-            )}
-
-            {service.description && (
-              <Reveal variant="fade-up" delay={100} eager className={styles.descriptionSection}>
-                <div className={styles.descHeader}>
-                  <Sparkles size={17} className={styles.descIcon} />
-                  <h2 className={styles.descTitle}>ОПИСАНИЕ ПРОДУКТА</h2>
-                </div>
-                <div className={styles.descBody}>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {service.description}
-                  </ReactMarkdown>
-                </div>
-              </Reveal>
-            )}
           </div>
 
           {/* Right Column: Checkout Sidebar */}
@@ -1078,6 +982,20 @@ export const ProductDetailPage: React.FC = () => {
             </div>
           </Reveal>
         </div>
+
+        {service.description && (
+          <Reveal variant="fade-up" delay={100} eager className={styles.descriptionSection}>
+            <div className={styles.descHeader}>
+              <Sparkles size={17} className={styles.descIcon} />
+              <h2 className={styles.descTitle}>ОПИСАНИЕ ПРОДУКТА</h2>
+            </div>
+            <div className={styles.descBody}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {service.description}
+              </ReactMarkdown>
+            </div>
+          </Reveal>
+        )}
       </div>
 
       <OrderCheckoutModal
@@ -1111,7 +1029,7 @@ export const ProductDetailPage: React.FC = () => {
       <MediaLightbox
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
-        items={galleryAttachments.map((a) => ({
+        items={productMedia.map((a) => ({
           id: a.id,
           url: a.url,
           type: (a.kind === "video" ? "video" : "image") as "image" | "video",

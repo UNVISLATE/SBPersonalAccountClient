@@ -68,24 +68,16 @@
   position: relative;
   @include glass-panel;
   border-radius: $radius-xl;
-  padding: 28px;
-  min-height: 210px;
+  padding: 26px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
-  background-size: cover;
-  background-position: center;
 
   @include mobile {
     padding: 20px;
-    min-height: 170px;
     border-radius: $radius-lg;
   }
-}
-
-.gridOverlay {
-  display: none;
 }
 
 .heroContent {
@@ -96,27 +88,18 @@
   gap: 12px;
 }
 
-.metaRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.categoryBadge,
-.deliveryBadge {
+.categoryText {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  @include capsule-surface;
+  gap: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-text-secondary);
-}
+  color: var(--color-text-muted);
 
-.categoryBadge svg {
-  color: var(--color-accent-hover);
+  svg {
+    color: var(--color-accent-hover);
+    flex-shrink: 0;
+  }
 }
 
 .productTitle {
@@ -136,111 +119,12 @@
   flex-wrap: wrap;
 }
 
-// ── Media Gallery ───────────────────────────────────────
-.mediaSection {
-  @include glass-panel;
-  border-radius: $radius-xl;
-  padding: 14px;
-
-  @include mobile {
-    border-radius: $radius-lg;
-  }
-}
-
-.sliderControlsWrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sliderNavBtn {
-  width: 32px;
-  height: 32px;
-  border-radius: $radius-full;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid $border-glass;
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background $transition-fast;
-
-  &:hover:not(:disabled) {
-    background: var(--color-accent);
-  }
-
-  &:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-  }
-}
-
-.thumbnailsSlider {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-
-  @include mobile {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.thumbBtn {
-  aspect-ratio: 16 / 10;
-  border-radius: $radius-md;
-  overflow: hidden;
-  border: 1px solid $border-glass;
-  background: rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-  padding: 0;
-  transition: border-color $transition-fast, transform $transition-fast;
-
-  &:hover {
-    border-color: var(--color-accent);
-    transform: translateY(-2px);
-  }
-}
-
-.thumbImg,
-.thumbVideo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.videoThumbWrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.videoThumbBadge {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
-  color: #ffffff;
-}
-
 // ── Description ─────────────────────────────────────────
 .descriptionSection {
-  @include glass-panel;
-  border-radius: $radius-xl;
-  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-
-  @include mobile {
-    padding: 18px;
-    border-radius: $radius-lg;
-  }
+  gap: 12px;
+  padding: 4px 2px 0;
 }
 
 .descHeader {
@@ -256,9 +140,9 @@
 .descTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   color: var(--color-text);
   text-transform: uppercase;
 }

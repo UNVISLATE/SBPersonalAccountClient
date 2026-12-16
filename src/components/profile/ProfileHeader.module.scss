@@ -23,15 +23,34 @@
 .titleBlock {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-.eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-accent-hover);
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.breadLink {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color $transition-fast;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.breadDivider {
+  color: var(--color-text-dim);
+  flex-shrink: 0;
+}
+
+.breadCurrent {
+  color: var(--color-text-secondary);
 }
 
 .title {
