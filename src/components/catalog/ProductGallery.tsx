@@ -10,7 +10,7 @@ export interface ProductGalleryProps {
 }
 
 const AUTOPLAY_MS = 5000;
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 3;
 
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
   items,
@@ -104,49 +104,53 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         </div>
       </div>
 
-      <div
-        className={styles.progressRow}
-        role="tablist"
-        aria-label="Страницы галереи"
-      >
-        {pages.map((_, idx) => {
-          const isActive = idx === safePage;
-          return (
-            <button
-              key={idx}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-label={`Страница ${idx + 1}`}
-              className={clsx(
-                styles.progressSegment,
-                isActive && styles.progressSegmentActive
-              )}
-              onClick={() => setPage(idx)}
-            >
-              <span
-                key={
-                  isActive
-                    ? `fill-${safePage}-${paused ? "paused" : "run"}`
-                    : `idle-${idx}`
-                }
+      {pageCount > 1 && (
+        <div
+          className={styles.progressRow}
+          role="tablist"
+          aria-label="Страницы галереи"
+        >
+          {pages.map((_, idx) => {
+            const isActive = idx === safePage;
+            const isDone = idx < safePage;
+            return (
+              <button
+                key={idx}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-label={`Страница ${idx + 1}`}
                 className={clsx(
-                  styles.progressFill,
-                  isActive && styles.progressFillActive
+                  styles.progressSegment,
+                  isActive && styles.progressSegmentActive
                 )}
-                style={
-                  isActive
-                    ? {
-                        animationDuration: `${AUTOPLAY_MS}ms`,
-                        animationPlayState: paused ? "paused" : "running",
-                      }
-                    : undefined
-                }
-              />
-            </button>
-          );
-        })}
-      </div>
+                onClick={() => setPage(idx)}
+              >
+                {isActive ? (
+                  <span
+                    key={`fill-${safePage}-${paused ? "paused" : "run"}`}
+                    className={clsx(
+                      styles.progressFill,
+                      styles.progressFillActive
+                    )}
+                    style={{
+                      animationDuration: `${AUTOPLAY_MS}ms`,
+                      animationPlayState: paused ? "paused" : "running",
+                    }}
+                  />
+                ) : (
+                  <span
+                    className={clsx(
+                      styles.progressFill,
+                      isDone && styles.progressFillDone
+                    )}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };
