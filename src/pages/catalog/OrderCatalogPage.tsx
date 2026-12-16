@@ -11,11 +11,7 @@ import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs/Br
 import { CatalogHero } from "@/components/catalog/CatalogHero";
 import { CategoryBar } from "@/components/catalog/CategoryBar";
 import { ServiceCard } from "@/components/catalog/ServiceCard";
-import {
-  catalogPathUrl,
-  getCategoryAncestorIds,
-  servicePathUrl,
-} from "@/lib/catalog-paths";
+import { catalogPathUrl, servicePathUrl } from "@/lib/catalog-paths";
 import {
   ArrowUpDown,
   CircleDollarSign,
@@ -53,10 +49,6 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
     return undefined;
   }, [sortBy]);
 
-  const activeChainIds = useMemo(
-    () => getCategoryAncestorIds(categories, catalog?.id),
-    [categories, catalog?.id]
-  );
   const selectedCatalogId = catalog?.id ?? null;
 
   const {
@@ -165,7 +157,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
           <aside className={styles.sidebar} aria-label="Категории каталога">
             <CategoryBar
               categories={categories}
-              activeChainIds={activeChainIds}
+              activeCategoryId={catalog?.id ?? null}
               totalServicesCount={totalAvailable}
               onSelectCategory={handleSelectCategory}
             />

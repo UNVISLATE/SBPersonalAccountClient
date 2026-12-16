@@ -4,7 +4,7 @@
 .sidebarNav {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 14px;
   border-radius: $radius-lg;
   background: rgba(18, 18, 20, 0.86);
@@ -18,11 +18,67 @@
   }
 }
 
+.mobileToggle {
+  display: none;
+
+  @include tablet {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: $radius-md;
+    background: rgba(18, 18, 20, 0.86);
+    border: 1px solid $border-subtle;
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.mobileToggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobileToggleChevron {
+  color: var(--color-text-muted);
+  transition: transform $transition-fast;
+}
+
+.mobileToggleOpen {
+  transform: rotate(90deg);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  @include tablet {
+    display: none;
+    padding: 12px;
+    border-radius: $radius-md;
+    background: rgba(18, 18, 20, 0.86);
+    border: 1px solid $border-subtle;
+  }
+}
+
+.panelOpen {
+  @include tablet {
+    display: flex;
+  }
+}
+
 .sidebarHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 8px 6px;
+  padding: 2px 4px 4px;
   border-bottom: 1px solid $border-subtle;
 
   @include tablet {
@@ -38,32 +94,173 @@
   color: var(--color-text-muted);
 }
 
-.scrollRow {
+.searchBox {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
 
   @include tablet {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    @include hide-scrollbar;
+    margin-top: 2px;
   }
 }
 
-.catGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
 
-  @include tablet {
-    flex-shrink: 0;
+.searchInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 32px 0 32px;
+  border-radius: $radius-sm;
+  border: 1px solid $border-glass;
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  outline: none;
+  transition: border-color $transition-fast, box-shadow $transition-fast;
+
+  &::placeholder {
+    color: var(--color-text-dim);
+  }
+
+  &:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
   }
 }
 
-.catItem {
+.clearBtn {
+  position: absolute;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: $radius-xs;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color $transition-fast, background $transition-fast;
+
+  &:hover {
+    color: var(--color-text);
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.treeNodes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.node {
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border-radius: $radius-sm;
+  transition: background $transition-fast;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.rowActive {
+  background: rgba(255, 255, 255, 0.08);
+
+  .nodeLabel {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .chevronBtn {
+    color: var(--color-text-secondary);
+  }
+}
+
+.chevronBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: $radius-xs;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color $transition-fast, background $transition-fast, transform $transition-fast;
+
+  &:hover {
+    color: var(--color-text);
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.chevronSpacer {
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.nodeBtn {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px 7px 2px;
+  text-align: left;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color $transition-fast;
+  background: transparent;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.nodeLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 11px;
+  padding-left: 6px;
+  border-left: 1px solid $border-subtle;
+}
+
+.allItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -71,33 +268,30 @@
   width: 100%;
   padding: 9px 10px;
   border-radius: $radius-sm;
-  background: transparent;
-  border: 1px solid transparent;
   color: var(--color-text-secondary);
   font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background $transition-fast, color $transition-fast, border-color $transition-fast;
+  transition: background $transition-fast, color $transition-fast;
 
   &:hover {
     background: rgba(255, 255, 255, 0.05);
     color: var(--color-text);
   }
+}
 
-  @include tablet {
-    width: auto;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: $radius-full;
-    background: rgba(18, 18, 20, 0.85);
-    border: 1px solid $border-glass;
-    white-space: nowrap;
-    flex-shrink: 0;
+.allItemActive {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+  font-weight: 600;
+
+  .allIcon {
+    color: var(--color-accent-hover);
   }
 }
 
-.catLabel {
+.allLabel {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -107,35 +301,9 @@
   white-space: nowrap;
 }
 
-.catIcon {
+.allIcon {
   color: var(--color-text-muted);
   flex-shrink: 0;
-}
-
-.catChevron {
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-  transform: rotate(90deg);
-
-  @include tablet {
-    display: none;
-  }
-}
-
-.catActive {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: var(--color-text);
-  font-weight: 600;
-
-  .catIcon {
-    color: var(--color-accent-hover);
-  }
-
-  @include tablet {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: $border-glass-hover;
-  }
 }
 
 .pillCount {
@@ -149,82 +317,9 @@
   flex-shrink: 0;
 }
 
-.subListDesktop {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 4px 12px;
-  margin-left: 10px;
-  border-left: 1px solid $border-subtle;
-
-  @include tablet {
-    display: none;
-  }
-}
-
-.subItem {
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: $radius-xs;
-  background: transparent;
-  color: var(--color-text-muted);
+.empty {
+  padding: 12px 8px;
   font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background $transition-fast, color $transition-fast;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--color-text);
-  }
-}
-
-.subRowMobile {
-  display: none;
-
-  @include tablet {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    @include hide-scrollbar;
-  }
-}
-
-.subPill {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: $radius-full;
-  background: transparent;
-  border: 1px solid $border-subtle;
   color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background $transition-fast, color $transition-fast, border-color $transition-fast;
-
-  &:hover {
-    color: var(--color-text);
-    background: rgba(255, 255, 255, 0.04);
-  }
-}
-
-.subActive {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: $border-glass-hover;
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.subGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.catBranch {
-  color: var(--color-text);
+  text-align: center;
 }
