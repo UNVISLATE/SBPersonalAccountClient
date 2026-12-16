@@ -1,8 +1,8 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import { CapsuleTabs, MaskText } from "@/components/motion";
 import { Button } from "@/components/ui/Button/Button";
-import { ChevronRight, Plus, Tag, User, Key, Receipt, Users } from "lucide-react";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs/Breadcrumbs";
+import { Plus, Tag, User, Key, Receipt, Users } from "lucide-react";
 import styles from "./ProfileHeader.module.scss";
 
 export type ProfileTabId = "profile" | "services" | "purchases" | "referral";
@@ -50,32 +50,19 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     },
   ];
   const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.label;
+  const breadcrumbItems: BreadcrumbItem[] = [{ label: "Главная", to: "/" }];
+  if (activeTab === "profile") {
+    breadcrumbItems.push({ label: "Личный кабинет" });
+  } else {
+    breadcrumbItems.push({ label: "Личный кабинет", to: "/profile" });
+    if (activeTabLabel) breadcrumbItems.push({ label: activeTabLabel });
+  }
 
   return (
     <div className={styles.header}>
       <div className={styles.topRow}>
         <div className={styles.titleBlock}>
-          <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
-            <Link to="/catalog" className={styles.breadLink}>
-              Главная
-            </Link>
-            <ChevronRight size={13} className={styles.breadDivider} />
-            {activeTab === "profile" ? (
-              <span className={styles.breadCurrent}>Личный кабинет</span>
-            ) : (
-              <>
-                <Link to="/profile" className={styles.breadLink}>
-                  Личный кабинет
-                </Link>
-                {activeTabLabel && (
-                  <>
-                    <ChevronRight size={13} className={styles.breadDivider} />
-                    <span className={styles.breadCurrent}>{activeTabLabel}</span>
-                  </>
-                )}
-              </>
-            )}
-          </nav>
+          <Breadcrumbs items={breadcrumbItems} />
           <h1 className={styles.title}>
             <MaskText direction="up" duration={600}>
               Добро пожаловать, @{login}!

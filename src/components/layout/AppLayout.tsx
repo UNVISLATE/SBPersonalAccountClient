@@ -23,6 +23,12 @@ const ClientLayoutContext = createContext<ClientLayoutContextType>({
   eventsConnected: false,
 })
 
+function transitionGroupKey(pathname: string): string {
+  if (pathname === "/catalog" || pathname.startsWith("/catalog/")) return "catalog";
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) return "profile";
+  return pathname;
+}
+
 export const useClientLayout = () => useContext(ClientLayoutContext)
 
 export const AppLayout: React.FC = () => {
@@ -56,13 +62,7 @@ export const AppLayout: React.FC = () => {
         />
 
         <main className={styles.main}>
-          <PageTransition
-            routeKey={
-              location.pathname.startsWith("/profile")
-                ? "/profile"
-                : location.pathname
-            }
-          >
+          <PageTransition routeKey={transitionGroupKey(location.pathname)}>
             <Outlet />
           </PageTransition>
         </main>

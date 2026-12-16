@@ -75,7 +75,9 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
       : defaultArtUrl;
 
   const currency = service.currency || defaultCurrency;
-  const href = to || `/catalog/${service.slug || service.id}`;
+  const href =
+    to ||
+    (service.slug ? `/catalog/${encodeURIComponent(service.slug)}` : "/catalog");
 
   return (
     <Link

@@ -10,7 +10,7 @@ import {
 import { toast } from "sonner";
 import { api, ApiError } from "@/api/client";
 import { AnimatePresence, motion } from "motion/react";
-import { getService as getCatalogService } from "@/api/endpoints/catalog";
+import { getCategories, getService as getCatalogService } from "@/api/endpoints/catalog";
 import { createInvoice, getProviders } from "@/api/endpoints/purchases";
 import {
   getOperation,
@@ -48,6 +48,7 @@ import { useCopy } from "@/hooks/use-copy";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useInfiniteSentinel } from "@/hooks/use-infinite-sentinel";
 import { formatDate } from "@/lib/format";
+import { servicePathUrl } from "@/lib/catalog-paths";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Input } from "@/components/ui/Input/Input";
@@ -307,6 +308,18 @@ export const ServicesTab: React.FC = () => {
     return map;
   }, [catalogQueries]);
 
+  const { data: catalogCategories = [] } = useQuery({
+    queryKey: ["catalog-categories"],
+    queryFn: async () => {
+      try {
+        return await getCategories();
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60_000,
+  });
+
   const handleOpenServiceOrder = useCallback(
     (svc: UserService) => {
       setManualViewSvc(svc);
@@ -381,10 +394,11 @@ export const ServicesTab: React.FC = () => {
       setRenewModalSvc(svc);
       return;
     }
-    const productRef = cat?.slug
-      ? encodeURIComponent(cat.slug)
-      : String(svc.service_id);
-    navigate(`/catalog/${productRef}`);
+    if (!cat?.slug) {
+      toast.error("Не удалось открыть страницу товара");
+      return;
+    }
+    navigate(servicePathUrl(cat, catalogCategories));
     toast.info("Выберите период или тариф для продления услуги");
   };
 

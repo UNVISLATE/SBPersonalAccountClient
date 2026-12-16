@@ -1,13 +1,17 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import React, { useState, useMemo, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Select } from "@unvislate/sbui-sdk/components/form/Select";
 import { api, ApiError } from "@/api/client";
-import { getCategories, getService, getServiceBySlug } from "@/api/endpoints/catalog";
 import { getProviders, createInvoice } from "@/api/endpoints/purchases";
-import type { PaymentProvider, ServiceAttachment } from "@/api/types";
+import type {
+  CatalogCategory,
+  CatalogService,
+  PaymentProvider,
+  ServiceAttachment,
+} from "@/api/types";
 import { useAuth } from "@/hooks/use-auth";
 import { useBranding } from "@/hooks/use-branding";
 import { useClientLayout } from "@/components/layout/AppLayout";
@@ -17,12 +21,9 @@ import {
   waitForPaymentUrl,
 } from "@/lib/async-operations";
 import { formatCurrency } from "@/lib/format";
-import {
-  catalogPathUrl,
-  getCategoryChain,
-  servicePathUrl,
-} from "@/lib/catalog-paths";
-import { MaskText, Reveal, Skeleton } from "@/components/motion";
+import { catalogPathUrl } from "@/lib/catalog-paths";
+import { MaskText, Reveal } from "@/components/motion";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Input } from "@/components/ui/Input/Input";
@@ -36,13 +37,11 @@ import {
 } from "@/components/sdui/SbuiOrderForm";
 import { toast } from "sonner";
 import {
-  ChevronRight,
   Sparkles,
   Plus,
   CreditCard,
   Wallet,
   Tag,
-  PackageX,
   Layers,
 } from "lucide-react";
 import clsx from "clsx";
@@ -106,13 +105,13 @@ function flattenTiers(rawTiers: ServiceTier[]): FlatTier[] {
 }
 
 export interface ProductDetailPageProps {
-  serviceSlug?: string;
-  legacyId?: number;
+  service: CatalogService;
+  catalog: CatalogCategory | null;
 }
 
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
-  serviceSlug,
-  legacyId,
+  service,
+  catalog,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -144,27 +143,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const purchaseIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
   const providerIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
 
-  const { data: service, isLoading, error } = useQuery({
-    queryKey: ["catalog-service", serviceSlug ?? legacyId],
-    queryFn: () =>
-      serviceSlug
-        ? getServiceBySlug(serviceSlug)
-        : getService(Number(legacyId)),
-    enabled: Boolean(serviceSlug) || typeof legacyId === "number",
-  });
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ["catalog-categories"],
-    queryFn: async () => {
-      try {
-        return await getCategories();
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60_000,
-  });
-
   const { data: providers = [] } = useQuery<PaymentProvider[]>({
     queryKey: ["payment-providers"],
     queryFn: async () => {
@@ -177,30 +155,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     enabled: isAuthenticated,
   });
 
-  const categoryChain = useMemo(
-    () => getCategoryChain(categories, service?.catalog_id),
-    [service?.catalog_id, categories]
-  );
-
-  const canonicalPath = useMemo(() => {
-    if (!service) return null;
-    if (service.catalog_id && categoryChain.length === 0) return null;
-    return servicePathUrl(
-      { id: service.id, slug: service.slug, catalog_id: service.catalog_id },
-      categories
-    );
-  }, [service, categoryChain.length, categories]);
-
-  useEffect(() => {
-    if (!canonicalPath) return;
-    const current = location.pathname.replace(/\/+$/, "") || "/";
-    if (current !== canonicalPath) {
-      navigate(`${canonicalPath}${location.search}`, { replace: true });
+  const breadcrumbs = useMemo<BreadcrumbItem[]>(() => {
+    const items: BreadcrumbItem[] = [
+      { label: "Главная", to: "/" },
+      { label: "Каталог", to: "/catalog" },
+    ];
+    if (catalog) {
+      items.push({ label: catalog.name, to: catalogPathUrl(catalog.slug) });
     }
-  }, [canonicalPath, location.pathname, location.search, navigate]);
+    items.push({ label: service.name });
+    return items;
+  }, [catalog, service.name]);
 
   const attachments: ServiceAttachment[] = useMemo(
-    () => service?.attachments || [],
+    () => service.attachments || [],
     [service]
   );
 
@@ -532,67 +500,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.container}>
-          <Skeleton height={24} width={220} rounded="sm" />
-          <div className={styles.layoutGrid}>
-            <div className={styles.leftCol}>
-              <Skeleton height={260} rounded="xl" />
-              <Skeleton height={160} rounded="xl" />
-            </div>
-            <div className={styles.rightCol}>
-              <Skeleton height={380} rounded="xl" />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !service) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.container}>
-          <Reveal variant="fade-up" eager className={styles.emptyState}>
-            <div className={styles.emptyIconWrap}>
-              <PackageX size={28} />
-            </div>
-            <h2 className={styles.emptyTitle}>Товар не найден</h2>
-            <p className={styles.emptySubtitle}>
-              Возможно, товар снят с продажи или ссылка устарела.
-            </p>
-            <Button variant="gradient" size="md" onClick={() => navigate("/catalog")}>
-              Вернуться в каталог
-            </Button>
-          </Reveal>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={styles.page}>
       <div className={styles.container}>
-        <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
-          <Link to="/catalog" className={styles.breadLink}>
-            Каталог
-          </Link>
-          {categoryChain.map((cat, idx) => {
-            const slugPath = categoryChain.slice(0, idx + 1).map((c) => c.slug);
-            return (
-              <React.Fragment key={cat.id}>
-                <ChevronRight size={13} className={styles.breadDivider} />
-                <Link to={catalogPathUrl(slugPath)} className={styles.breadLink}>
-                  {cat.name}
-                </Link>
-              </React.Fragment>
-            );
-          })}
-          <ChevronRight size={13} className={styles.breadDivider} />
-          <span className={styles.breadCurrent}>{service.name}</span>
-        </nav>
+        <Breadcrumbs items={breadcrumbs} />
 
         {productMedia.length > 0 && (
           <Reveal variant="fade-up" delay={40} eager>
@@ -614,12 +525,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <Reveal variant="fade-up" eager>
               <div className={styles.heroCard}>
                 <div className={styles.heroContent}>
-                  {categoryChain.length > 0 && (
+                  {catalog && (
                     <span className={styles.categoryText}>
                       <Layers size={13} />
-                      <span>
-                        {categoryChain.map((cat) => cat.name).join(" / ")}
-                      </span>
+                      <span>{catalog.name}</span>
                     </span>
                   )}
 
@@ -643,6 +552,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </div>
               </div>
             </Reveal>
+
+            {service.description && (
+              <Reveal variant="fade-up" delay={100} eager className={styles.descriptionSection}>
+                <div className={styles.descHeader}>
+                  <Sparkles size={17} className={styles.descIcon} />
+                  <h2 className={styles.descTitle}>Описание</h2>
+                </div>
+                <div className={styles.descBody}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {service.description}
+                  </ReactMarkdown>
+                </div>
+              </Reveal>
+            )}
           </div>
 
           {/* Right Column: Checkout Sidebar */}
@@ -1019,20 +942,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
           </Reveal>
         </div>
-
-        {service.description && (
-          <Reveal variant="fade-up" delay={100} eager className={styles.descriptionSection}>
-            <div className={styles.descHeader}>
-              <Sparkles size={17} className={styles.descIcon} />
-              <h2 className={styles.descTitle}>ОПИСАНИЕ ПРОДУКТА</h2>
-            </div>
-            <div className={styles.descBody}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {service.description}
-              </ReactMarkdown>
-            </div>
-          </Reveal>
-        )}
       </div>
 
       <OrderCheckoutModal

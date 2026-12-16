@@ -1,0 +1,23 @@
+@use "@/styles/variables" as *;
+@use "@/styles/mixins" as *;
+
+.page {
+  width: 100%;
+  padding: $page-pad-top $page-pad-x $page-pad-bottom;
+
+  @include mobile {
+    padding: $page-pad-top-mobile $page-pad-x-mobile $page-pad-bottom-mobile;
+  }
+}
+
+.container {
+  max-width: $page-max-width;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: $page-section-gap;
+
+  @include mobile {
+    gap: $page-section-gap-mobile;
+  }
+}

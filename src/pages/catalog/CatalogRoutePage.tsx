@@ -1,34 +1,30 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getCategories } from "@/api/endpoints/catalog";
+import { getCategories, getServiceBySlug } from "@/api/endpoints/catalog";
 import { Skeleton } from "@/components/motion";
-import { parseCatalogSplat, resolveCatalogChain } from "@/lib/catalog-paths";
+import { NotFoundPage } from "@/pages/errors/NotFoundPage";
+import { findCategoryBySlug, parseCatalogSplat } from "@/lib/catalog-paths";
 import { OrderCatalogPage } from "./OrderCatalogPage";
 import { ProductDetailPage } from "./ProductDetailPage";
+import styles from "./CatalogRoutePage.module.scss";
 
 const CatalogRouteSkeleton: React.FC = () => (
-  <div
-    style={{
-      maxWidth: 1360,
-      margin: "0 auto",
-      padding: "36px 24px",
-      display: "flex",
-      flexDirection: "column",
-      gap: 16,
-    }}
-  >
-    <Skeleton height={44} width={280} rounded="md" />
-    <Skeleton height={220} rounded="xl" />
-    <Skeleton height={140} rounded="xl" />
+  <div className={styles.page}>
+    <div className={styles.container}>
+      <Skeleton height={24} width={280} rounded="sm" />
+      <Skeleton height={44} width={280} rounded="md" />
+      <Skeleton height={220} rounded="xl" />
+      <Skeleton height={140} rounded="xl" />
+    </div>
   </div>
 );
 
 export const CatalogRoutePage: React.FC = () => {
   const params = useParams();
-  const segments = parseCatalogSplat(params["*"]);
+  const segments = useMemo(() => parseCatalogSplat(params["*"]), [params]);
 
-  const { data: categories = [], isLoading } = useQuery({
+  const { data: categories = [], isLoading: isLoadingCategories } = useQuery({
     queryKey: ["catalog-categories"],
     queryFn: async () => {
       try {
@@ -40,26 +36,67 @@ export const CatalogRoutePage: React.FC = () => {
     staleTime: 60_000,
   });
 
-  if (isLoading) return <CatalogRouteSkeleton />;
+  const tooDeep = segments.length > 2;
+  const catalogMatch =
+    !tooDeep && segments.length > 0
+      ? findCategoryBySlug(categories, segments[0])
+      : null;
+
+  const serviceSlug = useMemo(() => {
+    if (tooDeep || isLoadingCategories) return null;
+    if (segments.length === 1) {
+      return catalogMatch ? null : segments[0];
+    }
+    if (segments.length === 2 && catalogMatch) {
+      return segments[1];
+    }
+    return null;
+  }, [tooDeep, isLoadingCategories, segments, catalogMatch]);
+
+  const {
+    data: service,
+    isLoading: isLoadingService,
+    isError: isServiceError,
+  } = useQuery({
+    queryKey: ["catalog-service-by-slug", serviceSlug],
+    queryFn: () => getServiceBySlug(serviceSlug as string),
+    enabled: Boolean(serviceSlug),
+    retry: false,
+  });
+
+  if (tooDeep) return <NotFoundPage />;
+  if (isLoadingCategories) return <CatalogRouteSkeleton />;
 
   if (segments.length === 0) {
-    return <OrderCatalogPage categoryPath={[]} />;
+    return <OrderCatalogPage categories={categories} catalog={null} />;
   }
 
-  const catalogChain = resolveCatalogChain(categories, segments);
-  if (catalogChain && catalogChain.length === segments.length) {
-    return <OrderCatalogPage categoryPath={segments} />;
+  if (segments.length === 1 && catalogMatch) {
+    return <OrderCatalogPage categories={categories} catalog={catalogMatch} />;
   }
 
-  const lastSegment = segments[segments.length - 1];
-  const legacyId =
-    segments.length === 1 && /^\d+$/.test(lastSegment)
-      ? Number(lastSegment)
-      : undefined;
-
-  if (legacyId !== undefined) {
-    return <ProductDetailPage legacyId={legacyId} />;
+  if (segments.length === 2 && !catalogMatch) {
+    return <NotFoundPage />;
   }
 
-  return <ProductDetailPage serviceSlug={lastSegment} />;
+  if (!serviceSlug || isLoadingService || (!service && !isServiceError)) {
+    return <CatalogRouteSkeleton />;
+  }
+
+  if (isServiceError || !service) {
+    return <NotFoundPage />;
+  }
+
+  if (segments.length === 2) {
+    if (!catalogMatch || service.catalog_id !== catalogMatch.id) {
+      return <NotFoundPage />;
+    }
+    return <ProductDetailPage service={service} catalog={catalogMatch} />;
+  }
+
+  if (service.catalog_id != null) {
+    return <NotFoundPage />;
+  }
+
+  return <ProductDetailPage service={service} catalog={null} />;
 };

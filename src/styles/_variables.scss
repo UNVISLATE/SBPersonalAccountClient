@@ -38,6 +38,19 @@ $radius-lg: 20px;
 $radius-xl: 24px;
 $radius-full: 9999px;
 
+// Page layout rhythm
+$page-max-width: 1360px;
+$page-pad-x: 24px;
+$page-pad-x-mobile: 16px;
+$page-pad-top: 42px;
+$page-pad-top-mobile: 28px;
+$page-pad-bottom: 64px;
+$page-pad-bottom-mobile: 48px;
+$page-section-gap: 20px;
+$page-section-gap-mobile: 16px;
+$page-grid-gap: 20px;
+$sticky-top: 96px;
+
 // Easing & Transitions
 $ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 $ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);

@@ -1,24 +1,23 @@
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { getCategories, getServices } from "@/api/endpoints/catalog";
+import { getServices } from "@/api/endpoints/catalog";
 import type { CatalogCategory, CatalogService } from "@/api/types";
 import { useBranding } from "@/hooks/use-branding";
 import { useInfiniteSentinel } from "@/hooks/use-infinite-sentinel";
 import { Reveal, Skeleton } from "@/components/motion";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs/Breadcrumbs";
 import { CatalogHero } from "@/components/catalog/CatalogHero";
 import { CategoryBar } from "@/components/catalog/CategoryBar";
 import { ServiceCard } from "@/components/catalog/ServiceCard";
 import {
   catalogPathUrl,
-  getCategorySlugPath,
-  resolveCatalogChain,
+  getCategoryAncestorIds,
   servicePathUrl,
 } from "@/lib/catalog-paths";
 import {
   ArrowUpDown,
-  ChevronRight,
   CircleDollarSign,
   Clock,
   Flame,
@@ -35,11 +34,13 @@ const CATALOG_BATCH_SIZE = 10;
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export interface OrderCatalogPageProps {
-  categoryPath?: string[];
+  categories: CatalogCategory[];
+  catalog: CatalogCategory | null;
 }
 
 export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
-  categoryPath = [],
+  categories,
+  catalog,
 }) => {
   const navigate = useNavigate();
   const { branding } = useBranding();
@@ -52,31 +53,11 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
     return undefined;
   }, [sortBy]);
 
-  const { data: categories = [], isLoading: isLoadingCats } = useQuery({
-    queryKey: ["catalog-categories"],
-    queryFn: async () => {
-      try {
-        return await getCategories();
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60_000,
-  });
-
-  const categoryChain = useMemo(
-    () => resolveCatalogChain(categories, categoryPath),
-    [categories, categoryPath]
-  );
-  const activeCategory = useMemo(() => {
-    if (!categoryChain || categoryChain.length === 0) return null;
-    return categoryChain[categoryChain.length - 1];
-  }, [categoryChain]);
   const activeChainIds = useMemo(
-    () => (categoryChain ?? []).map((cat) => cat.id),
-    [categoryChain]
+    () => getCategoryAncestorIds(categories, catalog?.id),
+    [categories, catalog?.id]
   );
-  const selectedCatalogId = activeCategory?.id ?? null;
+  const selectedCatalogId = catalog?.id ?? null;
 
   const {
     data: servicesPages,
@@ -146,51 +127,33 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
     return map;
   }, [categories]);
 
-  const handleSelectCategory = (category: CatalogCategory | null) => {
-    if (!category) {
-      navigate("/catalog");
-      return;
+  const breadcrumbs = useMemo<BreadcrumbItem[]>(() => {
+    const items: BreadcrumbItem[] = [{ label: "Главная", to: "/" }];
+    if (catalog) {
+      items.push({ label: "Каталог", to: "/catalog" });
+      items.push({ label: catalog.name });
+    } else {
+      items.push({ label: "Каталог" });
     }
-    const slugs = getCategorySlugPath(categories, category.id);
-    navigate(catalogPathUrl(slugs));
+    return items;
+  }, [catalog]);
+
+  const handleSelectCategory = (category: CatalogCategory | null) => {
+    navigate(category ? catalogPathUrl(category.slug) : "/catalog");
   };
 
-  const isLoading = isLoadingCats || isLoadingServices;
+  const isLoading = isLoadingServices;
   const defaultCurrency = branding.currency || "RUB";
   const heroTotalCount = totalAvailable;
 
   return (
     <div className={styles.page}>
       <div className={styles.container}>
-        {categoryChain && categoryChain.length > 0 && (
-          <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
-            <Link to="/catalog" className={styles.breadLink}>
-              Каталог
-            </Link>
-            {categoryChain.map((cat, idx) => {
-              const isLast = idx === categoryChain.length - 1;
-              const url = catalogPathUrl(
-                categoryChain.slice(0, idx + 1).map((c) => c.slug)
-              );
-              return (
-                <React.Fragment key={cat.id}>
-                  <ChevronRight size={13} className={styles.breadDivider} />
-                  {isLast ? (
-                    <span className={styles.breadCurrent}>{cat.name}</span>
-                  ) : (
-                    <Link to={url} className={styles.breadLink}>
-                      {cat.name}
-                    </Link>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </nav>
-        )}
+        <Breadcrumbs items={breadcrumbs} />
 
         <Reveal variant="fade-up" eager>
           <CatalogHero
-            activeCategory={activeCategory}
+            catalog={catalog}
             bannerUrl={branding.catalog_banner_url}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -211,7 +174,7 @@ export const OrderCatalogPage: React.FC<OrderCatalogPageProps> = ({
           <div className={styles.mainContent}>
             <div className={styles.toolbar}>
               <span className={styles.resultsMeta}>
-                {activeCategory ? activeCategory.name : "Все товары"}
+                {catalog ? catalog.name : "Все товары"}
                 <span className={styles.resultsCount}> · {heroTotalCount}</span>
               </span>
 

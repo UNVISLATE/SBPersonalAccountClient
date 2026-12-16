@@ -2,11 +2,11 @@ import React from "react";
 import { MaskText } from "@/components/motion";
 import { Input } from "@/components/ui/Input/Input";
 import type { CatalogCategory } from "@/api/types";
-import { Layers, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import styles from "./CatalogHero.module.scss";
 
 export interface CatalogHeroProps {
-  activeCategory: CatalogCategory | null;
+  catalog: CatalogCategory | null;
   bannerUrl?: string | null;
   searchQuery: string;
   onSearchChange: (val: string) => void;
@@ -14,12 +14,15 @@ export interface CatalogHeroProps {
 }
 
 export const CatalogHero: React.FC<CatalogHeroProps> = ({
-  activeCategory,
+  catalog,
   bannerUrl,
   searchQuery,
   onSearchChange,
   totalCount,
 }) => {
+  const title = catalog ? catalog.name : "Каталог";
+  const description = catalog?.description?.trim();
+
   return (
     <section
       className={styles.hero}
@@ -35,24 +38,17 @@ export const CatalogHero: React.FC<CatalogHeroProps> = ({
       <div className={styles.ambientGlow} aria-hidden="true" />
 
       <div className={styles.content}>
-        <div className={styles.topMeta}>
-          <span className={styles.badge}>
-            <Layers size={13} />
-            <span>{activeCategory ? activeCategory.name : "Официальный каталог"}</span>
-          </span>
-          <span className={styles.counter}>{totalCount} позиций</span>
-        </div>
+        <span className={styles.counter}>
+          {totalCount} {totalCount === 1 ? "позиция" : totalCount < 5 ? "позиции" : "позиций"}
+        </span>
 
         <h1 className={styles.title}>
           <MaskText direction="up" duration={600}>
-            {activeCategory ? activeCategory.name : "Каталог товаров и услуг"}
+            {title}
           </MaskText>
         </h1>
 
-        <p className={styles.subtitle}>
-          {activeCategory?.description ||
-            "Цифровые ключи, подписки и автоматическая выдача сразу после оплаты"}
-        </p>
+        {description && <p className={styles.subtitle}>{description}</p>}
       </div>
 
       <div className={styles.searchBox}>

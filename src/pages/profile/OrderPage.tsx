@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -31,6 +30,7 @@ import {
   IdemResolveLoading,
 } from "@/components/common/IdemResolveState";
 import { Badge } from "@/components/ui/Badge/Badge";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs/Breadcrumbs";
 import { Button } from "@/components/ui/Button/Button";
 import { Skeleton } from "@/components/motion";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -432,18 +432,15 @@ export const OrderPage: React.FC = () => {
   return (
     <div className={styles.page}>
       <div className={styles.container}>
-        <nav className={styles.breadcrumbs} aria-label="Навигация">
-          <Link to="/profile" className={styles.breadLink}>
-            <ArrowLeft size={14} />
-            <span>Личный кабинет</span>
-          </Link>
-          <span className={styles.breadSep}>/</span>
-          <Link to="/profile/payments" className={styles.breadLink}>
-            Платежи
-          </Link>
-          <span className={styles.breadSep}>/</span>
-          <span className={styles.breadCurrent}>Платёж #{payment.id}</span>
-        </nav>
+        <Breadcrumbs
+          ariaLabel="Навигация"
+          items={[
+            { label: "Главная", to: "/" },
+            { label: "Личный кабинет", to: "/profile" },
+            { label: "Платежи", to: "/profile/payments" },
+            { label: `Платёж #${payment.id}` },
+          ]}
+        />
 
         <section className={styles.heroCard}>
           <div className={styles.heroTop}>

@@ -1,45 +1,28 @@
 import type { CatalogCategory } from "@/api/types";
 
-export function getCategoryChain(
-  categories: CatalogCategory[],
-  categoryId: number | null | undefined
-): CatalogCategory[] {
-  if (!categoryId) return [];
-  const byId = new Map<number, CatalogCategory>();
-  for (const cat of categories) byId.set(cat.id, cat);
-  const chain: CatalogCategory[] = [];
-  const seen = new Set<number>();
-  let current = byId.get(categoryId);
-  while (current && !seen.has(current.id)) {
-    seen.add(current.id);
-    chain.push(current);
-    current = current.parent_id ? byId.get(current.parent_id) : undefined;
-  }
-  return chain.reverse();
+export function catalogPathUrl(slug?: string | null): string {
+  if (!slug) return "/catalog";
+  return `/catalog/${encodeURIComponent(slug)}`;
 }
 
-export function getCategorySlugPath(
-  categories: CatalogCategory[],
-  categoryId: number | null | undefined
-): string[] {
-  return getCategoryChain(categories, categoryId).map((cat) => cat.slug);
+export interface ServicePathSource {
+  slug?: string | null;
+  catalog_id?: number | null;
 }
 
-export function resolveCatalogChain(
-  categories: CatalogCategory[],
-  slugs: string[]
-): CatalogCategory[] | null {
-  let parentId: number | null = null;
-  const chain: CatalogCategory[] = [];
-  for (const slug of slugs) {
-    const found = categories.find(
-      (cat) => cat.parent_id === parentId && cat.slug === slug
-    );
-    if (!found) return null;
-    chain.push(found);
-    parentId = found.id;
+export function servicePathUrl(
+  service: ServicePathSource,
+  categories: CatalogCategory[]
+): string {
+  const slug = service.slug?.trim();
+  if (!slug) return "/catalog";
+  if (service.catalog_id != null) {
+    const catalog = categories.find((cat) => cat.id === service.catalog_id);
+    if (catalog?.slug) {
+      return `/catalog/${encodeURIComponent(catalog.slug)}/${encodeURIComponent(slug)}`;
+    }
   }
-  return chain;
+  return catalogPathUrl(slug);
 }
 
 export function parseCatalogSplat(splat: string | undefined): string[] {
@@ -56,26 +39,29 @@ export function parseCatalogSplat(splat: string | undefined): string[] {
     });
 }
 
-export function catalogPathUrl(slugs: string[]): string {
-  if (slugs.length === 0) return "/catalog";
-  return `/catalog/${slugs.map((slug) => encodeURIComponent(slug)).join("/")}`;
+export function findCategoryBySlug(
+  categories: CatalogCategory[],
+  slug: string
+): CatalogCategory | null {
+  return categories.find((cat) => cat.slug === slug) ?? null;
 }
 
-export interface ServicePathSource {
-  id: number;
-  slug?: string | null;
-  catalog_id?: number | null;
-}
-
-export function servicePathUrl(
-  service: ServicePathSource,
-  categories: CatalogCategory[]
-): string {
-  const prefix = service.catalog_id
-    ? getCategorySlugPath(categories, service.catalog_id)
-    : [];
-  const slug = service.slug?.trim() || String(service.id);
-  return catalogPathUrl([...prefix, slug]);
+export function getCategoryAncestorIds(
+  categories: CatalogCategory[],
+  categoryId: number | null | undefined
+): number[] {
+  if (categoryId == null) return [];
+  const byId = new Map<number, CatalogCategory>();
+  for (const cat of categories) byId.set(cat.id, cat);
+  const ids: number[] = [];
+  const seen = new Set<number>();
+  let current = byId.get(categoryId);
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    ids.push(current.id);
+    current = current.parent_id != null ? byId.get(current.parent_id) : undefined;
+  }
+  return ids.reverse();
 }
 
 export function catalogChildren(

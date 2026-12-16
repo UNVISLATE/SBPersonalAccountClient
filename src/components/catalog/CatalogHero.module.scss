@@ -53,28 +53,6 @@
   gap: 8px;
 }
 
-.topMeta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  @include capsule-surface(rgba(255, 255, 255, 0.04), $border-subtle);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-
-  svg {
-    color: var(--color-accent-hover);
-  }
-}
-
 .counter {
   font-size: 12px;
   font-weight: 500;
