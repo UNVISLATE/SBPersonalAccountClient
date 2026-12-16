@@ -125,7 +125,8 @@
   align-items: center;
 }
 
-.bellBtn {
+.bellBtn,
+.searchBtn {
   position: relative;
   display: flex;
   align-items: center;
@@ -137,6 +138,7 @@
   border: 1px solid $border-glass;
   color: var(--color-text-secondary);
   cursor: pointer;
+  flex-shrink: 0;
   transition: background $transition-fast, color $transition-fast, border-color $transition-fast;
 
   &:hover,

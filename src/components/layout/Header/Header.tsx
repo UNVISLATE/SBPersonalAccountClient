@@ -7,12 +7,11 @@ import { useNotifications } from "@/hooks/use-notifications"
 import { Logo } from "@/components/ui/Logo/Logo"
 import { formatCurrency } from "@/lib/format"
 import type { AppNotification } from "@/lib/notifications"
-import {
-  NotificationsPanel,
-  type NotificationsTab,
-} from "./NotificationsPanel"
+import { NotificationsPanel, type NotificationsTab } from "./NotificationsPanel"
+import { GlobalSearchModal } from "@/components/search/GlobalSearchModal"
 import {
   Bell,
+  Search,
   ShoppingBag,
   User,
   Plus,
@@ -45,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationsTab, setNotificationsTab] = useState<NotificationsTab>("unread")
+  const [searchOpen, setSearchOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const notificationsWrapRef = useRef<HTMLDivElement>(null)
   const { items: notifications, unreadCount, markRead } = useNotifications(
@@ -92,6 +92,26 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
     if (item.link) navigate(item.link)
   }
 
+  // Global search hotkeys: Ctrl/Cmd+K toggles, "/" opens when not typing.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        setSearchOpen((v) => !v)
+        return
+      }
+      if (e.key === "/" && !searchOpen) {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName?.toLowerCase()
+        if (tag === "input" || tag === "textarea" || target?.isContentEditable) return
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [searchOpen])
+
   // Lock scroll when mobile menu open
   useEffect(() => {
     document.body.style.overflow = menuOpen ? "hidden" : ""
@@ -135,6 +155,20 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
 
           {/* Right Actions */}
           <div className={styles.right}>
+            <button
+              type="button"
+              className={styles.searchBtn}
+              onClick={() => {
+                setDropdownOpen(false)
+                setNotificationsOpen(false)
+                setSearchOpen(true)
+              }}
+              aria-label="Поиск по каталогу"
+              title="Поиск (Ctrl+K)"
+            >
+              <Search size={17} />
+            </button>
+
             {isAuthenticated && user ? (
               <>
                 {/* Notifications */}
@@ -366,6 +400,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {searchOpen && (
+        <GlobalSearchModal onClose={() => setSearchOpen(false)} />
+      )}
     </>
   )
 }
