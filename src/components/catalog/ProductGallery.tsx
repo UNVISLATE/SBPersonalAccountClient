@@ -44,10 +44,12 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
     <section
       className={styles.gallery}
       aria-label="Галерея товара"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setPaused(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setPaused(false);
+      }}
     >
       <div className={styles.viewport}>
         <div
