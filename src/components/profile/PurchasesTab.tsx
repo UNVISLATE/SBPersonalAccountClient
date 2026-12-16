@@ -1,17 +1,25 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { getInvoices } from "@/api/endpoints/user";
+import { getService as getCatalogService } from "@/api/endpoints/catalog";
+import { getInvoices, getPaymentById, getServiceById } from "@/api/endpoints/user";
 import { useClientLayout } from "@/components/layout/AppLayout";
 import type { PaymentInvoice } from "@/api/types";
+import { useIdemAlias } from "@/hooks/use-idem-alias";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useInfiniteSentinel } from "@/hooks/use-infinite-sentinel";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge/Badge";
+import { Button } from "@/components/ui/Button/Button";
+import { Modal } from "@/components/ui/Modal/Modal";
 import { Pagination } from "@/components/ui/Pagination/Pagination";
 import { Skeleton } from "@/components/motion";
-import { ShoppingBag, ExternalLink, Loader2 } from "lucide-react";
+import {
+  IdemResolveError,
+  IdemResolveLoading,
+} from "@/components/common/IdemResolveState";
+import { ShoppingBag, ExternalLink, Loader2, ArrowRight, AlertTriangle } from "lucide-react";
 import styles from "./PurchasesTab.module.scss";
 
 export interface PurchasesTabProps {
@@ -65,11 +73,29 @@ function isConvertedPayment(p: PaymentInvoice): boolean {
   );
 }
 
+const LINKED_SERVICE_STATUS: Record<
+  string,
+  { label: string; variant: "success" | "warning" | "danger" | "muted" }
+> = {
+  active: { label: "Активна", variant: "success" },
+  delivered: { label: "Выдана", variant: "success" },
+  pending: { label: "Создаётся", variant: "warning" },
+  provisioning: { label: "Настраивается", variant: "warning" },
+  frozen: { label: "Заморожена", variant: "muted" },
+  stopped: { label: "Остановлена", variant: "muted" },
+  expired: { label: "Истекла", variant: "muted" },
+  failed: { label: "Ошибка", variant: "danger" },
+  cancelled: { label: "Отменена", variant: "muted" },
+};
+
 export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) => {
   const { eventsConnected } = useClientLayout()
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePositivePage(searchParams.get("page"));
+  const rawIdParam = (searchParams.get("id") || "").trim();
+  const selectedPaymentId = /^\d+$/.test(rawIdParam) ? Number(rawIdParam) : null;
+  const alias = useIdemAlias("payments", Boolean(rawIdParam));
   const [pageDirection, setPageDirection] = useState(1);
 
   // Mobile: paginated query
@@ -143,11 +169,96 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
     return () => clearInterval(interval);
   }, [hasPending, isMobile, mobileQuery, infiniteQuery, eventsConnected]);
 
+  const detailPaymentQuery = useQuery({
+    queryKey: ["user-payment", selectedPaymentId],
+    queryFn: () => getPaymentById(selectedPaymentId as number),
+    enabled: selectedPaymentId !== null && !alias.resolving,
+    retry: false,
+    refetchInterval: (q) => {
+      const st = q.state.data?.status;
+      return st === "pending" || st === "refunding"
+        ? eventsConnected
+          ? 5000
+          : 3000
+        : false;
+    },
+  });
+  const detailPayment = detailPaymentQuery.data;
+  const linkedServiceId = detailPayment?.user_svc_id ?? null;
+  const linkedServiceQuery = useQuery({
+    queryKey: ["user-service", linkedServiceId],
+    queryFn: () => getServiceById(linkedServiceId as number),
+    enabled: typeof linkedServiceId === "number" && selectedPaymentId !== null,
+    retry: false,
+    refetchInterval: (q) => {
+      const st = q.state.data?.status;
+      return st === "pending" || st === "provisioning"
+        ? eventsConnected
+          ? 5000
+          : 3000
+        : false;
+    },
+  });
+  const linkedService = linkedServiceQuery.data;
+  const linkedCatalogId = linkedService?.service_id ?? null;
+  const linkedCatalogQuery = useQuery({
+    queryKey: ["catalog-service-detail", linkedCatalogId],
+    queryFn: async () => {
+      try {
+        return await getCatalogService(linkedCatalogId as number);
+      } catch {
+        return null;
+      }
+    },
+    enabled: typeof linkedCatalogId === "number",
+    staleTime: 60_000,
+  });
+
   const total = isMobile
     ? (mobileQuery.data?.total ?? visiblePurchases.length)
     : (infiniteQuery.data?.pages?.[0]?.total ?? visiblePurchases.length);
 
   const isLoading = isMobile ? mobileQuery.isLoading : infiniteQuery.isLoading;
+
+  const openPaymentModal = (paymentId: number) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("id", String(paymentId));
+    setSearchParams(next, { replace: true });
+  };
+
+  const closePaymentModal = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("id");
+    setSearchParams(next, { replace: true });
+  };
+
+  if (alias.resolving) {
+    return <IdemResolveLoading />;
+  }
+
+  if (alias.error) {
+    return (
+      <IdemResolveError
+        message={alias.error}
+        fallbackTo="/profile/payments"
+        fallbackLabel="К покупкам"
+      />
+    );
+  }
+
+  const linkedServiceTitle =
+    linkedService?.service_name ||
+    linkedService?.name ||
+    linkedCatalogQuery.data?.name ||
+    (linkedService ? `Услуга #${linkedService.service_id}` : "");
+  const linkedServiceStatus = linkedService
+    ? LINKED_SERVICE_STATUS[String(linkedService.status)] || {
+        label: String(linkedService.status),
+        variant: "muted" as const,
+      }
+    : null;
+  const detailPayHref =
+    detailPayment?.payment_url || detailPayment?.pay_url || null;
 
   const handlePageChange = (nextPage: number) => {
     setPageDirection(nextPage >= page ? 1 : -1);
@@ -177,7 +288,20 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
     const converted = isConvertedPayment(p);
 
     return (
-      <div key={p.id} className={styles.row}>
+      <div
+        key={p.id}
+        className={`${styles.row} ${styles.rowClickable}`}
+        role="button"
+        tabIndex={0}
+        onClick={() => openPaymentModal(p.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openPaymentModal(p.id);
+          }
+        }}
+        aria-label={`Открыть платёж #${p.id}`}
+      >
         <div className={styles.rowLeft}>
           <span className={styles.rowTitle}>{targetLabel}</span>
           <div className={styles.rowMeta}>
@@ -213,6 +337,7 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
                 rel="noopener noreferrer"
                 className={styles.payLink}
                 title="Перейти к оплате"
+                onClick={(e) => e.stopPropagation()}
               >
                 <span>Оплатить</span>
                 <ExternalLink size={12} />
@@ -225,6 +350,7 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
   };
 
   return (
+    <>
     <section className={styles.sectionCard}>
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>ИСТОРИЯ ПОКУПОК</h2>
@@ -301,5 +427,204 @@ export const PurchasesTab: React.FC<PurchasesTabProps> = ({ defaultCurrency }) =
         </div>
       )}
     </section>
+
+    <Modal
+      isOpen={selectedPaymentId !== null && !alias.resolving && !alias.error}
+      onClose={closePaymentModal}
+      title={`Платёж #${selectedPaymentId ?? ""}`}
+      subtitle={
+        detailPayment
+          ? detailPayment.description ||
+            (detailPayment.target === "balance"
+              ? "Пополнение баланса"
+              : detailPayment.user_svc_id
+                ? `Оплата заказа #${detailPayment.user_svc_id}`
+                : `Счёт #${detailPayment.id}`)
+          : undefined
+      }
+      maxWidth={620}
+      variant="sheet"
+    >
+      {selectedPaymentId !== null && (
+        <div className={styles.detailModal}>
+          {detailPaymentQuery.isLoading ? (
+            <div className={styles.detailSkeleton}>
+              <Skeleton height={44} rounded="md" />
+              <Skeleton height={120} rounded="md" />
+            </div>
+          ) : detailPaymentQuery.isError || !detailPayment ? (
+            <div className={styles.detailError} role="alert">
+              <AlertTriangle size={18} />
+              <span>
+                {detailPaymentQuery.error instanceof Error
+                  ? detailPaymentQuery.error.message
+                  : "Не удалось загрузить платёж"}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void detailPaymentQuery.refetch()}
+              >
+                Повторить
+              </Button>
+            </div>
+          ) : (
+            <>
+              {(() => {
+                const meta = STATUS_META[detailPayment.status] || {
+                  label: detailPayment.status,
+                  variant: "muted" as const,
+                };
+                const cur = detailPayment.currency || defaultCurrency;
+                const converted = isConvertedPayment(detailPayment);
+                return (
+                  <>
+                    <div className={styles.detailTop}>
+                      <div className={styles.detailAmountWrap}>
+                        <span className={styles.detailAmountLabel}>
+                          {detailPayment.status === "paid" ? "Оплачено" : "Сумма"}
+                        </span>
+                        <span className={styles.detailAmount}>
+                          {converted &&
+                          detailPayment.base_amount != null &&
+                          detailPayment.base_currency
+                            ? formatCurrency(
+                                detailPayment.base_amount,
+                                detailPayment.base_currency
+                              )
+                            : formatCurrency(detailPayment.amount, cur)}
+                        </span>
+                        {converted && (
+                          <span className={styles.amountOriginal}>
+                            ({formatCurrency(detailPayment.amount, cur)})
+                          </span>
+                        )}
+                      </div>
+                      <Badge
+                        variant={meta.variant}
+                        size="sm"
+                        dot={meta.variant === "success"}
+                      >
+                        {meta.label}
+                      </Badge>
+                    </div>
+
+                    {detailPayment.status === "pending" && (
+                      <div className={styles.detailNotice}>
+                        {detailPayHref ? (
+                          <>
+                            <span>
+                              Если вы уже оплатили, статус обновится автоматически.
+                            </span>
+                            <a
+                              href={detailPayHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.payLink}
+                            >
+                              <span>Перейти к оплате</span>
+                              <ExternalLink size={12} />
+                            </a>
+                          </>
+                        ) : (
+                          <>
+                            <Loader2 size={15} className={styles.spinIcon} />
+                            <span>Подготавливаем ссылку на оплату...</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <dl className={styles.detailList}>
+                      <div>
+                        <dt>Провайдер</dt>
+                        <dd>{detailPayment.provider}</dd>
+                      </div>
+                      <div>
+                        <dt>Назначение</dt>
+                        <dd>
+                          {detailPayment.target === "balance"
+                            ? "Пополнение баланса"
+                            : detailPayment.target === "renew"
+                              ? "Продление услуги"
+                              : detailPayment.target === "upgrade"
+                                ? "Апгрейд услуги"
+                                : "Покупка услуги"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Создан</dt>
+                        <dd>{formatDateTime(detailPayment.created_at)}</dd>
+                      </div>
+                      {detailPayment.operation_id && (
+                        <div>
+                          <dt>Операция</dt>
+                          <dd>#{detailPayment.operation_id}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {detailPayment.user_svc_id && (
+                      <div className={styles.linkedBlock}>
+                        <div className={styles.linkedHead}>
+                          <span className={styles.linkedTitle}>Связанная услуга</span>
+                          {detailPayment.user_svc_id && (
+                            <Link
+                              to={`/profile/order?id=${detailPayment.id}`}
+                              className={styles.orderLink}
+                              onClick={closePaymentModal}
+                            >
+                              <span>Страница заказа</span>
+                              <ArrowRight size={13} />
+                            </Link>
+                          )}
+                        </div>
+
+                        {linkedServiceQuery.isLoading ? (
+                          <Skeleton height={56} rounded="md" />
+                        ) : linkedServiceQuery.isError || !linkedService ? (
+                          <div className={styles.detailError}>
+                            <span>Не удалось загрузить связанную услугу.</span>
+                          </div>
+                        ) : (
+                          <div className={styles.linkedRow}>
+                            <div className={styles.linkedInfo}>
+                              <span className={styles.linkedName}>
+                                {linkedServiceTitle}
+                              </span>
+                              <span className={styles.linkedMeta}>
+                                Заказ #{linkedService.id}
+                              </span>
+                            </div>
+                            <div className={styles.linkedActions}>
+                              {linkedServiceStatus && (
+                                <Badge
+                                  variant={linkedServiceStatus.variant}
+                                  size="sm"
+                                >
+                                  {linkedServiceStatus.label}
+                                </Badge>
+                              )}
+                              <Link
+                                to={`/profile/services?id=${linkedService.id}`}
+                                className={styles.orderLink}
+                                onClick={closePaymentModal}
+                              >
+                                Открыть
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
+    </>
   );
 };

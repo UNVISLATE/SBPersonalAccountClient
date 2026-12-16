@@ -105,7 +105,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "login" }) => 
     rawReturnUrl.startsWith("/") && !rawReturnUrl.startsWith("//")
       ? rawReturnUrl
       : "/profile";
-  const isOrderRedirect = returnUrl.includes("/profile/services");
+  const isOrderRedirect =
+    returnUrl.includes("/profile/services") || returnUrl.includes("/profile/order");
 
   const handleModeChange = (nextId: string) => {
     const nextMode = nextId as "login" | "register";

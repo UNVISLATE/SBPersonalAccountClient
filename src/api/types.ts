@@ -53,6 +53,7 @@ export interface UserService {
   id: number
   service_id: number
   payment_id?: number | null
+  operation_id?: number | null
   name?: string
   service_name?: string
   status: ServiceStatus | string
@@ -110,15 +111,48 @@ export interface PaymentInvoice {
   base_currency?: string | null
   fx_rate?: number | string | null
   provider: string
-  status: "pending" | "paid" | "failed" | "cancelled" | string
-  target: "balance" | "service" | string
+  status: "pending" | "paid" | "failed" | "cancelled" | "review" | "refunding" | "refunded" | string
+  target: "balance" | "service" | "renew" | "upgrade" | string
   user_svc_id?: number | null
+  operation_id?: number | null
   public_data?: Record<string, unknown>
   created_at: string
   paid_at?: string | null
   payment_url?: string | null
   pay_url?: string | null
   description?: string | null
+}
+
+export type OperationStatus =
+  | "pending"
+  | "processing"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "review"
+
+export interface Operation {
+  id: number
+  kind: string
+  status: OperationStatus | string
+  target_type: string
+  target_id?: number | null
+  result?: Record<string, unknown> | null
+  error_code?: string | null
+  error_message?: string | null
+  created_at: string
+  started_at?: string | null
+  finished_at?: string | null
+  updated_at: string
+}
+
+export interface IdempotencyResolution {
+  payment_id: number | null
+  order_id: number | null
+  operation_id: number | null
+  target_type: string | null
+  target_id: number | null
+  status: string | null
 }
 
 export interface PaymentProvider {

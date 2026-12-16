@@ -1,8 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { getProviders, createInvoice } from "@/api/endpoints/purchases";
 import { ApiError } from "@/api/client";
+import {
+  buildIdemReturnUrl,
+  newIdemKey,
+  waitForPaymentUrl,
+} from "@/lib/async-operations";
 import type { PaymentProvider } from "@/api/types";
 import { useAuth } from "@/hooks/use-auth";
 import { useBranding } from "@/hooks/use-branding";
@@ -31,7 +36,7 @@ export interface TopUpModalProps {
 
 const BASE_PRESET_AMOUNTS = [100, 500, 1000, 2500, 5000, 10000];
 
-export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const { branding } = useBranding();
 
@@ -40,6 +45,8 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose, onSucce
   const [selectedCurrency, setSelectedCurrency] = useState<string>("");
   const [othersExpanded, setOthersExpanded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submittingText, setSubmittingText] = useState("");
+  const submitIdemRef = useRef<{ signature: string; key: string } | null>(null);
 
   const brandCurrency = branding.currency || "RUB";
   const currentBalance = Number(user?.balance ?? 0);
@@ -207,30 +214,41 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose, onSucce
       return;
     }
 
+    const signature = `topup:${activeProvider.slug}:${activeCurrency}:${numAmount}:${activeCurrency.toUpperCase() !== brandCurrency.toUpperCase()}`;
+    if (!submitIdemRef.current || submitIdemRef.current.signature !== signature) {
+      submitIdemRef.current = { signature, key: newIdemKey() };
+    }
+    const idemKey = submitIdemRef.current.key;
+
     try {
       setSubmitting(true);
-      const res = await createInvoice({
-        amount: numAmount,
-        provider: activeProvider.slug,
-        target: "balance",
-        currency: activeCurrency,
-        amount_in_payment_currency:
-          activeCurrency.toUpperCase() !== brandCurrency.toUpperCase(),
-        return_url: window.location.origin + window.location.pathname,
-      });
-
-      const redirectUrl = res?.payment_url || res?.pay_url;
+      setSubmittingText("Создаём платёж…");
+      const res = await createInvoice(
+        {
+          amount: numAmount,
+          provider: activeProvider.slug,
+          target: "balance",
+          currency: activeCurrency,
+          amount_in_payment_currency:
+            activeCurrency.toUpperCase() !== brandCurrency.toUpperCase(),
+          return_url: buildIdemReturnUrl("/profile/payments", idemKey),
+        },
+        { idempotencyKey: idemKey }
+      );
+      submitIdemRef.current = null;
+      setSubmittingText("Подготавливаем ссылку на оплату…");
+      const ready = await waitForPaymentUrl(res.id, res);
+      const redirectUrl = ready.payment_url || ready.pay_url;
       if (redirectUrl && /^https?:\/\//i.test(redirectUrl)) {
         toast.success("Переход на страницу оплаты...");
         window.location.href = redirectUrl;
-      } else if (redirectUrl) {
-        toast.error("Некорректная ссылка на оплату");
       } else {
-        toast.success("Счёт на оплату создан!");
-        onSuccess?.();
-        onClose();
+        toast.error("Некорректная ссылка на оплату");
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        submitIdemRef.current = null;
+      }
       const msg =
         err instanceof ApiError
           ? err.detail
@@ -240,6 +258,7 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose, onSucce
       toast.error(msg);
     } finally {
       setSubmitting(false);
+      setSubmittingText("");
     }
   };
 
@@ -403,7 +422,7 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({ isOpen, onClose, onSucce
           icon={<ArrowRight size={17} />}
           iconPosition="right"
         >
-          Продолжить
+          {submitting ? submittingText || "Создаём платёж…" : "Продолжить"}
         </Button>
       </form>
     </Modal>

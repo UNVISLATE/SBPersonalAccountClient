@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useRef } from "react"
-import { NavLink, Link } from "react-router-dom"
+import { NavLink, Link, useNavigate } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { useAuth } from "@/hooks/use-auth"
 import { useBranding } from "@/hooks/use-branding"
+import { useNotifications } from "@/hooks/use-notifications"
 import { Logo } from "@/components/ui/Logo/Logo"
 import { formatCurrency } from "@/lib/format"
+import type { AppNotification } from "@/lib/notifications"
 import {
+  NotificationsPanel,
+  type NotificationsTab,
+} from "./NotificationsPanel"
+import {
+  Bell,
   ShoppingBag,
   User,
   Plus,
@@ -33,9 +40,17 @@ const NAV_LINKS = [
 export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   const { user, isAuthenticated, logout } = useAuth()
   const { branding } = useBranding()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [notificationsTab, setNotificationsTab] = useState<NotificationsTab>("unread")
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const notificationsWrapRef = useRef<HTMLDivElement>(null)
+  const notificationsPanelRef = useRef<HTMLDivElement>(null)
+  const { items: notifications, unreadCount, markRead } = useNotifications(
+    user?.id ?? null
+  )
 
   const balance = Number(user?.balance ?? 0)
   const bonusBalance = Number(user?.bonus_balance ?? 0)
@@ -51,6 +66,35 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
     document.addEventListener("mousedown", handler)
     return () => document.removeEventListener("mousedown", handler)
   }, [])
+
+  // Close notifications panel on outside click / Escape
+  useEffect(() => {
+    if (!notificationsOpen) return
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (
+        !notificationsWrapRef.current?.contains(target) &&
+        !notificationsPanelRef.current?.contains(target)
+      ) {
+        setNotificationsOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNotificationsOpen(false)
+    }
+    document.addEventListener("mousedown", onMouseDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [notificationsOpen])
+
+  const handleNotificationClick = (item: AppNotification) => {
+    markRead(item.id)
+    setNotificationsOpen(false)
+    if (item.link) navigate(item.link)
+  }
 
   // Lock scroll when mobile menu open
   useEffect(() => {
@@ -97,6 +141,31 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
           <div className={styles.right}>
             {isAuthenticated && user ? (
               <>
+                {/* Notifications */}
+                <div className={styles.notificationsWrap} ref={notificationsWrapRef}>
+                  <button
+                    type="button"
+                    className={clsx(
+                      styles.bellBtn,
+                      notificationsOpen && styles.bellBtnActive
+                    )}
+                    onClick={() => {
+                      setDropdownOpen(false)
+                      setNotificationsOpen((v) => !v)
+                    }}
+                    aria-label="Уведомления"
+                    aria-expanded={notificationsOpen}
+                    title="Уведомления"
+                  >
+                    <Bell size={17} />
+                    {unreadCount > 0 && (
+                      <span className={styles.bellBadge} aria-hidden="true">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
                 {/* Balance + Bonus + TopUp */}
                 <div
                   className={styles.balanceChip}
@@ -198,6 +267,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
           </div>
         </header>
       </div>
+
+      <NotificationsPanel
+        isOpen={notificationsOpen && isAuthenticated}
+        panelRef={notificationsPanelRef}
+        items={notifications}
+        unreadCount={unreadCount}
+        tab={notificationsTab}
+        onTabChange={setNotificationsTab}
+        onClose={() => setNotificationsOpen(false)}
+        onItemClick={handleNotificationClick}
+      />
 
       {/* Mobile Full-Screen Overlay Menu */}
       <AnimatePresence>

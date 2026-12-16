@@ -1,11 +1,11 @@
 import { api } from "@/api/client"
 import { resolveAssetUrl } from "@/config/env"
-import type { PaymentProvider } from "@/api/types"
+import type { PaymentInvoice, PaymentProvider } from "@/api/types"
 
 export interface CreateInvoiceBody {
   amount?: number
   provider: string
-  target: "balance" | "service" | "renew"
+  target: "balance" | "service" | "renew" | "upgrade"
   currency?: string
   amount_in_payment_currency?: boolean
   service_id?: number
@@ -26,8 +26,12 @@ export const getProviders = async (): Promise<PaymentProvider[]> => {
   }))
 }
 
-export const createInvoice = (body: CreateInvoiceBody) =>
-  api.post<{ payment_url?: string | null; pay_url?: string | null; status?: string }>(
-    "/user/purchases/create",
-    body
-  )
+export const createInvoice = (
+  body: CreateInvoiceBody,
+  options?: { idempotencyKey?: string }
+) =>
+  api.post<PaymentInvoice>("/user/purchases/create", body, {
+    headers: options?.idempotencyKey
+      ? { "Idempotency-Key": options.idempotencyKey }
+      : undefined,
+  })

@@ -12,6 +12,9 @@ const AuthPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("@/pages/profile/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
+const OrderPage = lazy(() =>
+  import("@/pages/profile/OrderPage").then((m) => ({ default: m.OrderPage }))
+);
 const OrderCatalogPage = lazy(() =>
   import("@/pages/catalog/OrderCatalogPage").then((m) => ({ default: m.OrderCatalogPage }))
 );
@@ -124,6 +127,16 @@ export const router = createBrowserRouter([
           <ProtectedRoute>
             <Suspense fallback={<PageLoader />}>
               <ProfilePage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "profile/order",
+        element: (
+          <ProtectedRoute>
+            <Suspense fallback={<PageLoader />}>
+              <OrderPage />
             </Suspense>
           </ProtectedRoute>
         ),

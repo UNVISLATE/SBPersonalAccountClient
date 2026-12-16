@@ -31,6 +31,7 @@ export interface OrderCheckoutModalProps {
   bonusBalance: number;
   providers: PaymentProvider[];
   isSubmitting: boolean;
+  submittingText?: string;
   onOpenTopUp: () => void;
   onConfirm: (selectedMethod: string, paymentCurrency?: string) => Promise<void> | void;
   allowBonus?: boolean;
@@ -51,6 +52,7 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
   bonusBalance,
   providers,
   isSubmitting,
+  submittingText,
   onOpenTopUp,
   onConfirm,
   allowBonus = true,
@@ -484,13 +486,15 @@ export const OrderCheckoutModal: React.FC<OrderCheckoutModalProps> = ({
               onClick={() => onConfirm(activeMethod, effectivePaymentCurrency)}
               className={styles.confirmBtn}
             >
-              {isBalanceSelected && bonusUsedOnBalance >= netAfterPromo
-                ? `Оплатить бонусами (${formatCurrency(bonusUsedOnBalance, currency)})`
-                : isBalanceSelected && bonusUsedOnBalance > 0
-                  ? `Оплатить (${formatCurrency(payableAmount, currency)} + ${bonusUsedOnBalance.toFixed(0)} бон.)`
-                  : isConverted
-                    ? `Оплатить ${formatCurrency(convertedPayableAmount, effectivePaymentCurrency)}`
-                    : `Оплатить ${formatCurrency(payableAmount, currency)}`}
+              {isSubmitting
+                ? submittingText || "Оформляем заказ…"
+                : isBalanceSelected && bonusUsedOnBalance >= netAfterPromo
+                  ? `Оплатить бонусами (${formatCurrency(bonusUsedOnBalance, currency)})`
+                  : isBalanceSelected && bonusUsedOnBalance > 0
+                    ? `Оплатить (${formatCurrency(payableAmount, currency)} + ${bonusUsedOnBalance.toFixed(0)} бон.)`
+                    : isConverted
+                      ? `Оплатить ${formatCurrency(convertedPayableAmount, effectivePaymentCurrency)}`
+                      : `Оплатить ${formatCurrency(payableAmount, currency)}`}
             </Button>
 
             <p className={clsx(styles.feeNote, !feeInfo.hasFee && styles.feeNoteFree)}>

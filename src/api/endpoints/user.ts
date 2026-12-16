@@ -7,6 +7,8 @@ import type {
   PaymentInvoice,
   UserReferral,
   PageResponse,
+  Operation,
+  IdempotencyResolution,
 } from "@/api/types"
 
 export const getMe = () => api.get<UserProfile>("/user/me")
@@ -119,6 +121,18 @@ export const getInvoices = (
     typeof paramsOrLimit === "number" ? { limit: paramsOrLimit } : paramsOrLimit
   return api.get<PageResponse<PaymentInvoice>>("/user/purchases", params)
 }
+
+export const getServiceById = (id: number) =>
+  api.get<UserService>(`/user/services/${id}`)
+
+export const getPaymentById = (id: number) =>
+  api.get<PaymentInvoice>(`/user/purchases/${id}`)
+
+export const getOperation = (id: number) =>
+  api.get<Operation>(`/user/operations/${id}`)
+
+export const resolveIdempotencyKey = (key: string) =>
+  api.get<IdempotencyResolution>(`/user/idempotency/${encodeURIComponent(key)}`)
 
 export const request2faEmailReset = () =>
   api.post<{ status: string }>("/user/me/2fa/email-reset/request")

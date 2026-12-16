@@ -15,6 +15,7 @@ import {
   purgeLegacyAuthStorage,
 } from "@/api/client"
 import { resolveAssetUrl } from "@/config/env"
+import { clearNotifications } from "@/lib/notifications"
 import type { UserProfile } from "@/api/types"
 
 interface AuthContextValue {
@@ -163,6 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           // Ignore network errors on logout
         }
+        const accountId = user?.id
+        if (accountId) clearNotifications(accountId)
         wasAuthenticatedRef.current = false
         qc.setQueryData(["client-me"], null)
         qc.clear()

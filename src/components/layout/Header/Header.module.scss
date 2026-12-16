@@ -118,6 +118,62 @@
   margin-left: auto;
 }
 
+// Notifications bell
+.notificationsWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.bellBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: $radius-sm;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid $border-glass;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background $transition-fast, color $transition-fast, border-color $transition-fast;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: $border-glass-hover;
+    color: var(--color-text);
+    outline: none;
+  }
+}
+
+.bellBtnActive {
+  background: var(--color-accent-subtle);
+  border-color: rgba(0, 144, 128, 0.35);
+  color: var(--color-accent-hover);
+}
+
+.bellBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: $radius-full;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  border: 2px solid rgba(17, 17, 20, 0.95);
+  box-sizing: content-box;
+}
+
 // Balance chip
 .balanceChip {
   display: flex;

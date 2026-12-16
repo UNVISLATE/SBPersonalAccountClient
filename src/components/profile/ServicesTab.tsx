@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   keepPreviousData,
@@ -12,11 +12,37 @@ import { api, ApiError } from "@/api/client";
 import { AnimatePresence, motion } from "motion/react";
 import { getService as getCatalogService } from "@/api/endpoints/catalog";
 import { createInvoice, getProviders } from "@/api/endpoints/purchases";
-import { getServices as getUserServices, get2faStatus } from "@/api/endpoints/user";
+import {
+  getOperation,
+  getServices as getUserServices,
+  get2faStatus,
+} from "@/api/endpoints/user";
 import { useAuth } from "@/hooks/use-auth";
+import { useIdemAlias } from "@/hooks/use-idem-alias";
 import { useClientLayout } from "@/components/layout/AppLayout";
 import { OrderCheckoutModal } from "@/components/modals/OrderCheckoutModal";
-import type { CatalogService, CustomServiceAction, UserService } from "@/api/types";
+import {
+  IdemResolveError,
+  IdemResolveLoading,
+} from "@/components/common/IdemResolveState";
+import type {
+  CatalogService,
+  CustomServiceAction,
+  Operation,
+  UserService,
+} from "@/api/types";
+import {
+  extractInstruction,
+  extractOrderChips,
+  extractSecretValue,
+} from "@/lib/service-display";
+import {
+  buildIdemReturnUrl,
+  newIdemKey,
+  operationFailureText,
+  waitForOperation,
+  waitForPaymentUrl,
+} from "@/lib/async-operations";
 import { OTPInput } from "@/components/ui/OTPInput/OTPInput";
 import { useCopy } from "@/hooks/use-copy";
 import { useIsMobile } from "@/hooks/use-media-query";
@@ -79,8 +105,8 @@ const STATUS_META: Record<
 > = {
   active: { label: "Активен", variant: "success" },
   delivered: { label: "Выдан", variant: "success" },
-  pending: { label: "Ожидание", variant: "warning" },
-  provisioning: { label: "Настройка...", variant: "warning" },
+  pending: { label: "Оформляется", variant: "warning" },
+  provisioning: { label: "Настраивается...", variant: "warning" },
   frozen: { label: "Заморожен", variant: "danger" },
   stopped: { label: "Остановлен", variant: "muted" },
   expired: { label: "Истёк", variant: "muted" },
@@ -88,68 +114,6 @@ const STATUS_META: Record<
   failed: { label: "Ошибка", variant: "danger" },
   cancelled: { label: "Отменён", variant: "muted" },
 };
-
-function extractSecretValue(
-  svc: UserService,
-  hasManifestView: boolean
-): string | null {
-  if (svc.secret_key) return svc.secret_key;
-  if (svc.public_data) {
-    if (svc.product_key && typeof svc.public_data[svc.product_key] === "string") {
-      return svc.public_data[svc.product_key] as string;
-    }
-    if (typeof svc.public_data.key === "string") return svc.public_data.key;
-    if (!hasManifestView && typeof svc.public_data.subscription_url === "string") {
-      return svc.public_data.subscription_url;
-    }
-    if (typeof svc.public_data.access_code === "string") return svc.public_data.access_code;
-    if (typeof svc.public_data.secret_key === "string") return svc.public_data.secret_key;
-    if (typeof svc.public_data.token === "string") return svc.public_data.token;
-  }
-  if (svc.credentials?.config_url) return svc.credentials.config_url;
-  if (svc.credentials?.details) return svc.credentials.details;
-  return null;
-}
-
-function extractInstruction(svc: UserService): string | null {
-  if (svc.instruction_md) return svc.instruction_md;
-  if (svc.public_data && typeof svc.public_data.instruction_md === "string") {
-    return svc.public_data.instruction_md;
-  }
-  return null;
-}
-
-function extractOrderChips(svc: UserService): string[] {
-  const cfg = svc.order_config;
-  if (!cfg || typeof cfg !== "object") return [];
-  const chips: string[] = [];
-
-  const tier = cfg.tier as Record<string, unknown> | undefined;
-  if (tier && (tier.title || tier.code)) {
-    chips.push(String(tier.title || tier.code));
-  }
-
-  const comps = cfg.components as Record<string, Record<string, unknown>> | undefined;
-  if (comps && typeof comps === "object") {
-    for (const [key, comp] of Object.entries(comps)) {
-      if (comp && comp.value !== undefined) {
-        const unit = comp.unit ? ` ${comp.unit}` : "";
-        chips.push(`${key}: ${comp.label || comp.value}${unit}`);
-      }
-    }
-  }
-
-  const form = cfg.form as Record<string, unknown> | undefined;
-  if (form && typeof form === "object") {
-    for (const [k, v] of Object.entries(form)) {
-      if (v !== undefined && v !== null && String(v).trim()) {
-        chips.push(`${k}: ${String(v)}`);
-      }
-    }
-  }
-
-  return chips;
-}
 
 function parsePositivePage(raw: string | null): number {
   const n = Number.parseInt(raw || "1", 10);
@@ -169,6 +133,8 @@ export const ServicesTab: React.FC = () => {
   const urlQuery = (searchParams.get("q") || "").trim();
   const page = parsePositivePage(searchParams.get("page"));
   const rawIdParam = routeParams.serviceOrderId || searchParams.get("id");
+  const hasExplicitId = Boolean(routeParams.serviceOrderId || searchParams.get("id"));
+  const alias = useIdemAlias("services", hasExplicitId);
   const targetOrderId =
     rawIdParam && /^\d+$/.test(rawIdParam.trim()) ? Number(rawIdParam.trim()) : null;
 
@@ -421,6 +387,8 @@ export const ServicesTab: React.FC = () => {
 
   const [renewModalSvc, setRenewModalSvc] = useState<UserService | null>(null);
   const [renewSubmitting, setRenewSubmitting] = useState(false);
+  const [renewSubmittingText, setRenewSubmittingText] = useState("");
+  const renewIdemRef = useRef<{ signature: string; key: string } | null>(null);
 
   const { data: renewProviders = [] } = useQuery({
     queryKey: ["payment-providers"],
@@ -431,40 +399,85 @@ export const ServicesTab: React.FC = () => {
 
   const handleConfirmRenewCheckout = async (selectedMethod: string, paymentCurrency?: string) => {
     if (!renewModalSvc) return;
+    const svc = renewModalSvc;
+    const catSvc = catalogServiceMap.get(svc.service_id);
+    const currency = paymentCurrency || svc.currency || catSvc?.currency || "RUB";
+    const signature =
+      selectedMethod === "balance"
+        ? `renew-balance:${svc.id}`
+        : `renew-provider:${svc.id}:${selectedMethod}:${currency}`;
+    if (!renewIdemRef.current || renewIdemRef.current.signature !== signature) {
+      renewIdemRef.current = { signature, key: newIdemKey() };
+    }
+    const idemKey = renewIdemRef.current.key;
+
     try {
       setRenewSubmitting(true);
       if (selectedMethod === "balance") {
-        await api.post(`/user/services/${renewModalSvc.id}/renew`, {});
-        toast.success("Услуга успешно продлена с баланса!");
-        setRenewModalSvc(null);
+        setRenewSubmittingText("Продлеваем услугу…");
+        const op = await api.post<Operation>(
+          `/user/services/${svc.id}/renew`,
+          {},
+          { headers: { "Idempotency-Key": idemKey } }
+        );
+        renewIdemRef.current = null;
+        const done = await waitForOperation(op.id);
+        if (done && done.status === "succeeded") {
+          toast.success("Услуга успешно продлена с баланса!");
+          setRenewModalSvc(null);
+        } else if (done) {
+          toast.error(
+            operationFailureText(done, "Не удалось продлить услугу")
+          );
+        } else {
+          toast.info("Продление выполняется, статус обновится автоматически");
+          setRenewModalSvc(null);
+        }
         await refreshUser();
         await qc.invalidateQueries({ queryKey: ["user-services"] });
+        await qc.invalidateQueries({ queryKey: ["user-service", svc.id] });
       } else {
-        const catSvc = catalogServiceMap.get(renewModalSvc.service_id);
-        const currency = renewModalSvc.currency || catSvc?.currency || "RUB";
-        const payment = await createInvoice({
-          target: "renew",
-          provider: selectedMethod,
-          currency: paymentCurrency || currency,
-          user_svc_id: renewModalSvc.id,
-          return_url: `${window.location.origin}/profile/services/${renewModalSvc.id}`,
-        });
+        setRenewSubmittingText("Создаём платёж…");
+        const payment = await createInvoice(
+          {
+            target: "renew",
+            provider: selectedMethod,
+            currency,
+            user_svc_id: svc.id,
+            return_url: buildIdemReturnUrl("/profile/order", idemKey),
+          },
+          { idempotencyKey: idemKey }
+        );
+        renewIdemRef.current = null;
+        setRenewSubmittingText("Подготавливаем ссылку на оплату…");
+        const ready = await waitForPaymentUrl(payment.id, payment);
+        const redirectUrl = ready.payment_url || ready.pay_url;
         setRenewModalSvc(null);
-        const redirectUrl = payment.payment_url || payment.pay_url;
         if (redirectUrl && /^https?:\/\//i.test(redirectUrl)) {
           toast.success("Переход на страницу оплаты...");
           window.location.href = redirectUrl;
-        } else if (redirectUrl) {
-          toast.error("Некорректная ссылка на оплату");
         } else {
-          toast.success("Счёт на продление создан, проверьте статус в личном кабинете");
+          toast.error("Некорректная ссылка на оплату");
         }
       }
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : "Не удалось продлить услугу";
+      if (
+        err instanceof ApiError &&
+        err.status >= 400 &&
+        err.status < 500
+      ) {
+        renewIdemRef.current = null;
+      }
+      const msg =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+            ? err.message
+            : "Не удалось продлить услугу";
       toast.error(msg);
     } finally {
       setRenewSubmitting(false);
+      setRenewSubmittingText("");
     }
   };
 
@@ -484,29 +497,68 @@ export const ServicesTab: React.FC = () => {
     }
   };
 
+  const actionIdemRef = useRef<{ signature: string; key: string } | null>(null);
+
   const handleServiceAction = async (
     svcId: number,
     action: string,
     verifyCode?: string,
     actionLabel?: string
   ) => {
+    const signature = `${svcId}:${action}:${verifyCode || ""}`;
+    if (!actionIdemRef.current || actionIdemRef.current.signature !== signature) {
+      actionIdemRef.current = { signature, key: newIdemKey() };
+    }
+    const idemKey = actionIdemRef.current.key;
     try {
       setRunningAction(`${svcId}-${action}`);
-      await api.post(`/user/services/${svcId}/action`, {
-        action,
-        ...(verifyCode ? { verify_code: verifyCode } : {}),
-      });
-      toast.success(`Действие «${actionLabel || action}» успешно выполнено!`);
-      setPendingCustomModal(null);
+      const op = await api.post<Operation>(
+        `/user/services/${svcId}/action`,
+        {
+          action,
+          ...(verifyCode ? { verify_code: verifyCode } : {}),
+        },
+        { headers: { "Idempotency-Key": idemKey } }
+      );
+      actionIdemRef.current = null;
+      const done = await waitForOperation(op.id);
+      if (done && done.status === "succeeded") {
+        toast.success(`Действие «${actionLabel || action}» выполнено!`);
+        setPendingCustomModal(null);
+      } else if (done) {
+        toast.error(
+          operationFailureText(
+            done,
+            `Не удалось выполнить действие «${actionLabel || action}»`
+          )
+        );
+        setPendingCustomModal(null);
+      } else {
+        toast.info("Действие выполняется, статус обновится автоматически");
+        setPendingCustomModal(null);
+      }
       await qc.invalidateQueries({ queryKey: ["user-services"] });
+      await qc.invalidateQueries({ queryKey: ["user-service", svcId] });
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status >= 400 &&
+        err.status < 500
+      ) {
+        actionIdemRef.current = null;
+      }
       if (err instanceof ApiError && err.status === 428) {
         setPendingCustomModal((prev) =>
           prev ? { ...prev, verifyRequired: prev.verifyRequired || "2fa" } : null
         );
         return;
       }
-      const msg = err instanceof ApiError ? err.detail : "Не удалось выполнить действие";
+      const msg =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+            ? err.message
+            : "Не удалось выполнить действие";
       toast.error(msg);
     } finally {
       setRunningAction(null);
@@ -611,6 +663,72 @@ export const ServicesTab: React.FC = () => {
     [activeInstrSvc]
   );
 
+  const orderOperationIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const svc of visibleServices) {
+      if (svc.operation_id) ids.add(svc.operation_id);
+    }
+    if (resolvedTargetService?.operation_id) {
+      ids.add(resolvedTargetService.operation_id);
+    }
+    return Array.from(ids);
+  }, [visibleServices, resolvedTargetService]);
+
+  const orderOperationQueries = useQueries({
+    queries: orderOperationIds.map((opId) => ({
+      queryKey: ["user-operation", opId],
+      queryFn: async () => {
+        try {
+          return await getOperation(opId);
+        } catch {
+          return null;
+        }
+      },
+      staleTime: 5_000,
+      refetchInterval: (q: { state: { data?: Operation | null } }) => {
+        const st = q.state.data?.status;
+        return st === "pending" || st === "processing" ? 5_000 : false;
+      },
+    })),
+  });
+
+  const busyOrderIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const svc of visibleServices) {
+      if (svc.status === "provisioning") {
+        ids.add(svc.id);
+      }
+      if (!svc.operation_id) continue;
+      const idx = orderOperationIds.indexOf(svc.operation_id);
+      const op = idx >= 0 ? (orderOperationQueries[idx]?.data as Operation | null) : null;
+      if (op && (op.status === "pending" || op.status === "processing")) {
+        ids.add(svc.id);
+      }
+    }
+    if (resolvedTargetService?.operation_id) {
+      const idx = orderOperationIds.indexOf(resolvedTargetService.operation_id);
+      const op = idx >= 0 ? (orderOperationQueries[idx]?.data as Operation | null) : null;
+      if (op && (op.status === "pending" || op.status === "processing")) {
+        ids.add(resolvedTargetService.id);
+      }
+    }
+    return ids;
+  }, [visibleServices, resolvedTargetService, orderOperationIds, orderOperationQueries]);
+
+  if (alias.resolving) {
+    return <IdemResolveLoading />;
+  }
+
+  if (alias.error) {
+    return (
+      <IdemResolveError
+        message={alias.error}
+        fallbackTo="/profile/services"
+        fallbackLabel="К услугам"
+      />
+    );
+  }
+
   const renderServiceCard = (svc: UserService) => {
     const catalogSvc = catalogServiceMap.get(svc.service_id);
     const catalogManifest =
@@ -655,6 +773,10 @@ export const ServicesTab: React.FC = () => {
       (svc.status === "active" || svc.status === "stopped" || svc.status === "frozen");
     const hasBillingControls = canRenew || showAutoRenewSwitch;
     const hasActionsBar = Boolean(viewSchema || instruction || canManage || hasBillingControls);
+    const orderBusy =
+      busyOrderIds.has(svc.id) ||
+      svc.status === "pending" ||
+      svc.status === "provisioning";
 
     return (
       <div
@@ -758,7 +880,7 @@ export const ServicesTab: React.FC = () => {
                 <button
                   type="button"
                   className={styles.actionPillBtn}
-                  disabled={Boolean(runningAction)}
+                  disabled={Boolean(runningAction) || orderBusy}
                   onClick={() =>
                     setOpenManageSvcId((prev) => (prev === svc.id ? null : svc.id))
                   }
@@ -832,7 +954,7 @@ export const ServicesTab: React.FC = () => {
                     className={`${styles.autoRenewSwitch} ${
                       svc.auto_renew ? styles.autoRenewSwitchOn : ""
                     }`.trim()}
-                    disabled={Boolean(runningAction)}
+                    disabled={Boolean(runningAction) || orderBusy}
                     onClick={() => void handleToggleAutoRenew(svc)}
                     title={
                       svc.auto_renew
@@ -851,7 +973,7 @@ export const ServicesTab: React.FC = () => {
                   <button
                     type="button"
                     className={styles.actionPillBtn}
-                    disabled={Boolean(runningAction)}
+                    disabled={Boolean(runningAction) || orderBusy}
                     onClick={() => handleRenewService(svc)}
                   >
                     <RefreshCw size={14} />
@@ -1080,8 +1202,8 @@ export const ServicesTab: React.FC = () => {
                 <Loader2 size={16} className="animate-spin" />
                 <span>
                   {activeViewSvc.status === "provisioning"
-                    ? "Идёт автоматическая настройка услуги..."
-                    : "Заказ ожидает подтверждения оплаты или доставки..."}
+                    ? "Создаём услугу у провайдера…"
+                    : "Оформляем услугу…"}
                 </span>
               </div>
             )}
@@ -1178,6 +1300,7 @@ export const ServicesTab: React.FC = () => {
             bonusBalance={Number(user?.bonus_balance ?? 0)}
             providers={renewProviders}
             isSubmitting={renewSubmitting}
+            submittingText={renewSubmittingText}
             onOpenTopUp={openTopUp}
             onConfirm={handleConfirmRenewCheckout}
           />
@@ -1338,6 +1461,7 @@ export const ServicesTab: React.FC = () => {
                 <Button
                   type="button"
                   variant={pendingCustomModal.actionDef.variant === "danger" ? "danger" : "gradient"}
+                  loading={Boolean(runningAction)}
                   disabled={
                     Boolean(runningAction) ||
                     (Boolean(pendingCustomModal.verifyRequired) &&
@@ -1353,7 +1477,7 @@ export const ServicesTab: React.FC = () => {
                     )
                   }
                 >
-                  {runningAction ? "Выполнение..." : "Подтвердить"}
+                  {runningAction ? "Выполняем…" : "Подтвердить"}
                 </Button>
               </div>
             )}

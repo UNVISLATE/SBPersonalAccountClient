@@ -11,6 +11,11 @@ import type { PaymentProvider, ServiceAttachment } from "@/api/types";
 import { useAuth } from "@/hooks/use-auth";
 import { useBranding } from "@/hooks/use-branding";
 import { useClientLayout } from "@/components/layout/AppLayout";
+import {
+  buildIdemReturnUrl,
+  newIdemKey,
+  waitForPaymentUrl,
+} from "@/lib/async-operations";
 import { formatCurrency } from "@/lib/format";
 import { MaskText, Reveal, Skeleton } from "@/components/motion";
 import { Badge } from "@/components/ui/Badge/Badge";
@@ -124,7 +129,9 @@ export const ProductDetailPage: React.FC = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [isPurchasing, setIsPurchasing] = useState(false);
+  const [checkoutSubmitLabel, setCheckoutSubmitLabel] = useState("");
   const purchaseIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
+  const providerIdempotencyRef = useRef<{ payload: string; key: string } | null>(null);
 
   const serviceId = Number(id);
 
@@ -406,6 +413,7 @@ export const ProductDetailPage: React.FC = () => {
       promocode: discountAmount > 0 ? promocode.trim().toUpperCase() : undefined,
     };
 
+    const payloadKey = JSON.stringify(orderPayload);
     try {
       setIsPurchasing(true);
 
@@ -417,68 +425,75 @@ export const ProductDetailPage: React.FC = () => {
           return;
         }
 
-        const payloadKey = JSON.stringify(orderPayload);
+        setCheckoutSubmitLabel("Оформляем заказ…");
         if (
           !purchaseIdempotencyRef.current ||
           purchaseIdempotencyRef.current.payload !== payloadKey
         ) {
-          const key =
-            typeof crypto !== "undefined" && "randomUUID" in crypto
-              ? crypto.randomUUID()
-              : `purchase-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          purchaseIdempotencyRef.current = { payload: payloadKey, key };
+          purchaseIdempotencyRef.current = { payload: payloadKey, key: newIdemKey() };
         }
         const res = await api.post<{
           id: number;
           service_id: number;
           status: string;
+          operation_id?: number | null;
           public_data?: Record<string, unknown>;
         }>("/user/services/create", orderPayload, {
           headers: { "Idempotency-Key": purchaseIdempotencyRef.current.key },
         });
         purchaseIdempotencyRef.current = null;
 
-        toast.success(
-          res.status === "provisioning" || res.status === "pending"
-            ? "Заказ оплачен, идёт настройка услуги..."
-            : "Заказ успешно оплачен и выдан!"
-        );
+        toast.success("Заказ оформлен, открываем страницу услуги");
         setCheckoutOpen(false);
         await refreshUser();
         await qc.invalidateQueries({ queryKey: ["user-services"] });
         await qc.invalidateQueries({ queryKey: ["user-purchases"] });
-
-        const issuedKey = res?.public_data?.key || res?.public_data?.product_key;
-        if (issuedKey && typeof issuedKey === "string") {
-          toast.success(`Ваш ключ: ${issuedKey}`, { duration: 10000 });
-        }
-        navigate(`/profile/services/${res.id}`);
+        navigate(`/profile/services?id=${res.id}`);
       } else {
         // Note: For target="service", backend resolves authoritative price server-side (must NOT send amount)
-        const payment = await createInvoice({
-          target: "service",
-          provider: selectedMethod,
-          currency: paymentCurrency || currency,
-          return_url: window.location.origin + "/profile/services",
-          ...orderPayload,
-        });
-
-        setCheckoutOpen(false);
-        const redirectUrl = payment.payment_url || payment.pay_url;
+        setCheckoutSubmitLabel("Создаём платёж…");
+        const signature = `service-provider:${service.id}:${selectedMethod}:${paymentCurrency || currency}:${payloadKey}`;
+        if (
+          !providerIdempotencyRef.current ||
+          providerIdempotencyRef.current.payload !== signature
+        ) {
+          providerIdempotencyRef.current = { payload: signature, key: newIdemKey() };
+        }
+        const idemKey = providerIdempotencyRef.current.key;
+        const payment = await createInvoice(
+          {
+            target: "service",
+            provider: selectedMethod,
+            currency: paymentCurrency || currency,
+            return_url: buildIdemReturnUrl("/profile/order", idemKey),
+            ...orderPayload,
+          },
+          { idempotencyKey: idemKey }
+        );
+        providerIdempotencyRef.current = null;
+        setCheckoutSubmitLabel("Подготавливаем ссылку на оплату…");
+        const ready = await waitForPaymentUrl(payment.id, payment);
+        const redirectUrl = ready.payment_url || ready.pay_url;
         if (redirectUrl && /^https?:\/\//i.test(redirectUrl)) {
+          setCheckoutOpen(false);
           toast.success("Переход на страницу оплаты...");
           window.location.href = redirectUrl;
-        } else if (redirectUrl) {
-          toast.error("Некорректная ссылка на оплату");
         } else {
-          toast.success("Счёт создан, проверьте статус в личном кабинете");
-          navigate("/profile");
+          toast.error("Некорректная ссылка на оплату");
         }
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        if (selectedMethod === "balance") {
+          purchaseIdempotencyRef.current = null;
+        } else {
+          providerIdempotencyRef.current = null;
+        }
+      }
       toast.error(getErrMsg(err, "Ошибка при оплате заказа"));
     } finally {
       setIsPurchasing(false);
+      setCheckoutSubmitLabel("");
     }
   };
 
@@ -1086,6 +1101,7 @@ export const ProductDetailPage: React.FC = () => {
         bonusBalance={bonusBalance}
         providers={providers}
         isSubmitting={isPurchasing}
+        submittingText={checkoutSubmitLabel}
         onOpenTopUp={openTopUp}
         onConfirm={executePurchase}
         allowBonus={service.allow_promotions !== false}
