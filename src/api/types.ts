@@ -250,6 +250,8 @@ export interface CatalogService {
   settings?: Record<string, unknown>
   delivery?: "key" | "auto" | "manual" | string
   out_of_stock?: boolean
+  stock_status?: "in_stock" | "low_stock" | "out_of_stock" | null
+  stock_status_by_tier?: Record<string, "in_stock" | "low_stock" | "out_of_stock">
   is_recommended?: boolean
   allow_promotions?: boolean
   full_bonus_only?: boolean

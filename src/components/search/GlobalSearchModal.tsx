@@ -8,6 +8,7 @@ import { useBranding } from "@/hooks/use-branding";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { catalogPathUrl, servicePathUrl } from "@/lib/catalog-paths";
 import { formatCurrency } from "@/lib/format";
+import { getServiceStockStatus, stockStatusLabel } from "@/lib/service-display";
 import { Skeleton } from "@/components/motion";
 import { ArrowRight, FolderTree, Search, X } from "lucide-react";
 import clsx from "clsx";
@@ -433,10 +434,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ onClose })
                         <span
                           className={clsx(
                             styles.stockStatus,
-                            svc.out_of_stock ? styles.stockOut : styles.stockIn
+                            getServiceStockStatus(svc) === "out_of_stock"
+                              ? styles.stockOut
+                              : getServiceStockStatus(svc) === "low_stock"
+                              ? styles.stockLow
+                              : styles.stockIn
                           )}
                         >
-                          {svc.out_of_stock ? "Нет в наличии" : "В наличии"}
+                          {stockStatusLabel(getServiceStockStatus(svc))}
                         </span>
                       </span>
                     </Link>

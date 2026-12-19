@@ -1,4 +1,31 @@
-import type { UserService } from "@/api/types";
+import type { CatalogService, UserService } from "@/api/types";
+
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+
+export function getServiceStockStatus(service: CatalogService): StockStatus {
+  const raw = service.stock_status;
+  if (raw === "out_of_stock" || raw === "low_stock" || raw === "in_stock") {
+    return raw;
+  }
+  return service.out_of_stock ? "out_of_stock" : "in_stock";
+}
+
+export function getTierStockStatus(service: CatalogService, tierCode: string): StockStatus {
+  const byTier = service.stock_status_by_tier;
+  if (byTier && typeof byTier === "object" && byTier[tierCode]) {
+    return byTier[tierCode];
+  }
+  if (service.price_type === "tiered") {
+    return getServiceStockStatus(service);
+  }
+  return "in_stock";
+}
+
+export function stockStatusLabel(status: StockStatus): string {
+  if (status === "out_of_stock") return "Нет в наличии";
+  if (status === "low_stock") return "Мало";
+  return "В наличии";
+}
 
 export function extractSecretValue(
   svc: UserService,

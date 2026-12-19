@@ -22,6 +22,11 @@ import {
 } from "@/lib/async-operations";
 import { formatCurrency } from "@/lib/format";
 import { catalogPathUrl } from "@/lib/catalog-paths";
+import {
+  getServiceStockStatus,
+  getTierStockStatus,
+  stockStatusLabel,
+} from "@/lib/service-display";
 import { MaskText, Reveal } from "@/components/motion";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge/Badge";
@@ -194,7 +199,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     return [];
   }, [priceType, pricingConfig]);
 
-  const activeTierCode = selectedTier || tiers[0]?.code || null;
+  const activeTierCode =
+    selectedTier ||
+    tiers.find((t) => getTierStockStatus(service, t.code) !== "out_of_stock")?.code ||
+    tiers[0]?.code ||
+    null;
+
+  const serviceStockStatus = getServiceStockStatus(service);
+  const activeStockStatus =
+    priceType === "tiered" && activeTierCode
+      ? getTierStockStatus(service, activeTierCode)
+      : serviceStockStatus;
+  const outOfStock = activeStockStatus === "out_of_stock";
+  const lowStock = activeStockStatus === "low_stock";
 
   // 2. Custom pricing bounds
   const customMin = Number(pricingConfig.min ?? 10);
@@ -364,6 +381,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
     if (!service) return false;
 
+    if (outOfStock) {
+      toast.error("Этого товара сейчас нет в наличии");
+      return false;
+    }
+
     if (priceType === "custom") {
       if (
         !Number.isFinite(effectiveCustomAmount) ||
@@ -525,9 +547,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   )}
 
                   <div className={styles.badgesRow}>
-                    {service.out_of_stock ? (
+                    {serviceStockStatus === "out_of_stock" ? (
                       <Badge variant="muted" size="md" dot>
                         Нет в наличии
+                      </Badge>
+                    ) : serviceStockStatus === "low_stock" ? (
+                      <Badge variant="warning" size="md" dot>
+                        Мало
                       </Badge>
                     ) : (
                       <Badge variant="success" size="md" dot>
@@ -594,17 +620,25 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
             <div className={styles.checkoutBox}>
               <h2 className={styles.checkoutTitle}>ОФОРМЛЕНИЕ ЗАКАЗА</h2>
+              {lowStock && (
+                <div className={styles.stockNotice}>Мало ключей в наличии — успейте оформить заказ</div>
+              )}
 
               {/* Pricing Mode 1: Tiered Plans */}
               {priceType === "tiered" && tiers.length > 0 && (
                 <div className={styles.tiersSection}>
                   {tiers.map((t) => {
                     const isSelected = activeTierCode === t.code;
+                    const tierStock = getTierStockStatus(service, t.code);
                     return (
                       <button
                         key={t.code}
                         type="button"
-                        className={clsx(styles.tierCard, isSelected && styles.tierSelected)}
+                        className={clsx(
+                          styles.tierCard,
+                          isSelected && styles.tierSelected,
+                          tierStock === "out_of_stock" && styles.tierOut
+                        )}
                         onClick={() => {
                           setSelectedTier(t.code);
                           resetPromoIfApplied();
@@ -623,8 +657,22 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                             )}
                           </div>
                         </div>
-                        <span className={styles.tierPrice}>
-                          {formatCurrency(t.price, currency)}
+                        <span className={styles.tierRight}>
+                          <span className={styles.tierPrice}>
+                            {formatCurrency(t.price, currency)}
+                          </span>
+                          <span
+                            className={clsx(
+                              styles.tierStockBadge,
+                              tierStock === "out_of_stock"
+                                ? styles.tierStockOut
+                                : tierStock === "low_stock"
+                                ? styles.tierStockLow
+                                : styles.tierStockIn
+                            )}
+                          >
+                            {stockStatusLabel(tierStock)}
+                          </span>
                         </span>
                       </button>
                     );
@@ -841,8 +889,22 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     </span>
                     <span className={styles.tierLabel}>Лицензия / Доступ</span>
                   </div>
-                  <span className={styles.tierPrice}>
-                    {formatCurrency(service.price, currency)}
+                  <span className={styles.tierRight}>
+                    <span className={styles.tierPrice}>
+                      {formatCurrency(service.price, currency)}
+                    </span>
+                    <span
+                      className={clsx(
+                        styles.tierStockBadge,
+                        activeStockStatus === "out_of_stock"
+                          ? styles.tierStockOut
+                          : activeStockStatus === "low_stock"
+                          ? styles.tierStockLow
+                          : styles.tierStockIn
+                      )}
+                    >
+                      {stockStatusLabel(activeStockStatus)}
+                    </span>
                   </span>
                 </div>
               )}
@@ -929,11 +991,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 size="lg"
                 loading={isPurchasing}
                 onClick={handleOpenCheckout}
-                disabled={service.out_of_stock || !acceptedTerms}
+                disabled={outOfStock || !acceptedTerms}
                 className={styles.checkoutBtn}
                 icon={<CreditCard size={18} />}
               >
-                {service.out_of_stock
+                {outOfStock
                   ? "Нет в наличии"
                   : `Оплатить ${formatCurrency(finalPrice, currency)}`}
               </Button>

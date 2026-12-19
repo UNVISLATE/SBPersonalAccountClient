@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { CatalogService } from "@/api/types";
 import { formatCurrency } from "@/lib/format";
+import { getServiceStockStatus } from "@/lib/service-display";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { ChevronRight, Flame } from "lucide-react";
 import styles from "./ServiceCard.module.scss";
@@ -107,13 +108,17 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
 
       {/* Top Row: Status + Optional HOT badge */}
       <div className={styles.topRow}>
-        {service.out_of_stock ? (
+        {getServiceStockStatus(service) === "out_of_stock" ? (
           <Badge variant="muted" size="sm" dot>
             Нет в наличии
           </Badge>
+        ) : getServiceStockStatus(service) === "low_stock" ? (
+          <Badge variant="warning" size="sm" dot>
+            Мало
+          </Badge>
         ) : (
           <Badge variant="success" size="sm" dot>
-            Работает
+            В наличии
           </Badge>
         )}
 
