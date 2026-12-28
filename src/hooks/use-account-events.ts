@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { buildApiUrl } from "@/config/env"
 import { useAuth } from "@/hooks/use-auth"
+import { useBranding } from "@/hooks/use-branding"
 import {
   addNotification,
   notificationFromAccountEvent,
@@ -12,6 +13,7 @@ const EVENT_NAMES = [
   "order.updated",
   "payment.updated",
   "operation.updated",
+  "notification.created",
 ] as const
 const RECONNECT_MIN_MS = 3000
 const RECONNECT_MAX_MS = 30000
@@ -37,9 +39,11 @@ function parseEventData(raw: unknown): Record<string, unknown> | null {
  */
 export function useAccountEvents(): { connected: boolean } {
   const { isAuthenticated, user } = useAuth()
+  const { branding } = useBranding()
   const qc = useQueryClient()
   const [connected, setConnected] = useState(false)
   const accountId = user?.id ?? null
+  const notificationEvents = branding.notification_events
 
   useEffect(() => {
     if (!isAuthenticated || !accountId) {
@@ -59,6 +63,7 @@ export function useAccountEvents(): { connected: boolean } {
       void qc.invalidateQueries({ queryKey: ["user-payment"] })
       void qc.invalidateQueries({ queryKey: ["user-operation"] })
       void qc.invalidateQueries({ queryKey: ["client-me"] })
+      void qc.invalidateQueries({ queryKey: ["user-notifications"] })
     }
 
     const closeSource = () => {
@@ -104,6 +109,10 @@ export function useAccountEvents(): { connected: boolean } {
       for (const eventName of EVENT_NAMES) {
         const handler = (event: Event) => {
           const data = parseEventData((event as MessageEvent).data) ?? {}
+          if (eventName === "notification.created") {
+            void qc.invalidateQueries({ queryKey: ["user-notifications"] })
+            return
+          }
           if (eventName === "payment.updated") {
             const paymentId = Number(data.payment_id)
             if (Number.isFinite(paymentId)) {
@@ -129,9 +138,11 @@ export function useAccountEvents(): { connected: boolean } {
             }
           }
 
-          const notification = notificationFromAccountEvent(eventName, data)
-          if (notification) {
-            addNotification(accountId, notification)
+          if (notificationEvents?.[eventName] !== false) {
+            const notification = notificationFromAccountEvent(eventName, data)
+            if (notification) {
+              addNotification(accountId, notification)
+            }
           }
         }
         es.addEventListener(eventName, handler)
@@ -149,7 +160,7 @@ export function useAccountEvents(): { connected: boolean } {
       closeSource()
       setConnected(false)
     }
-  }, [isAuthenticated, accountId, qc])
+  }, [isAuthenticated, accountId, qc, notificationEvents])
 
   return { connected }
 }

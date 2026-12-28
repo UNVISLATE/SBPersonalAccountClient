@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useMemo, useState, useEffect, useRef } from "react"
 import { NavLink, Link, useNavigate } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { useAuth } from "@/hooks/use-auth"
 import { useBranding } from "@/hooks/use-branding"
 import { useNotifications } from "@/hooks/use-notifications"
+import { useServerNotifications } from "@/hooks/use-server-notifications"
 import { Logo } from "@/components/ui/Logo/Logo"
 import { formatCurrency } from "@/lib/format"
 import type { AppNotification } from "@/lib/notifications"
@@ -49,9 +50,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   const [searchOpen, setSearchOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const notificationsWrapRef = useRef<HTMLDivElement>(null)
-  const { items: notifications, unreadCount, markRead } = useNotifications(
-    user?.id ?? null
+  const localNotifications = useNotifications(user?.id ?? null)
+  const serverNotifications = useServerNotifications()
+  const notifications = useMemo(
+    () =>
+      [...localNotifications.items, ...serverNotifications.items].sort(
+        (a, b) => b.createdAt - a.createdAt
+      ),
+    [localNotifications.items, serverNotifications.items]
   )
+  const unreadCount = localNotifications.unreadCount + serverNotifications.unreadCount
 
   const balance = Number(user?.balance ?? 0)
   const bonusBalance = Number(user?.bonus_balance ?? 0)
@@ -89,9 +97,30 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   }, [notificationsOpen])
 
   const handleNotificationClick = (item: AppNotification) => {
-    markRead(item.id)
+    if (item.serverId != null) {
+      void serverNotifications.markRead(item.serverId)
+    } else {
+      localNotifications.markRead(item.id)
+    }
     setNotificationsOpen(false)
     if (item.link) navigate(item.link)
+  }
+
+  const handleNotificationSeen = (id: string) => {
+    const item = notifications.find((n) => n.id === id)
+    if (item?.serverId != null) {
+      void serverNotifications.markSeen(item.serverId)
+    }
+  }
+
+  const handleNotificationMarkRead = (id: string) => {
+    const item = notifications.find((n) => n.id === id)
+    if (!item) return
+    if (item.serverId != null) {
+      void serverNotifications.markRead(item.serverId)
+    } else {
+      localNotifications.markRead(item.id)
+    }
   }
 
   // Global search hotkeys: Ctrl/Cmd+K toggles, "/" opens when not typing.
@@ -206,6 +235,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
                     onTabChange={setNotificationsTab}
                     onClose={() => setNotificationsOpen(false)}
                     onItemClick={handleNotificationClick}
+                    onMarkRead={handleNotificationMarkRead}
+                    onMarkSeen={handleNotificationSeen}
+                    onMarkAllRead={() => void serverNotifications.markAllRead()}
                   />
                 </div>
 

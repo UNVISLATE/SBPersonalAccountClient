@@ -1,4 +1,4 @@
-export type NotificationCategory = "payment" | "order" | "operation" | "system"
+export type NotificationCategory = "payment" | "order" | "operation" | "system" | "promo"
 
 export interface AppNotification {
   id: string
@@ -9,6 +9,9 @@ export interface AppNotification {
   createdAt: number
   read: boolean
   link: string | null
+  seen?: boolean
+  serverId?: number
+  toast?: boolean
 }
 
 export interface NotificationInput {

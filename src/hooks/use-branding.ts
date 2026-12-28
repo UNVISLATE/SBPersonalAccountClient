@@ -22,6 +22,7 @@ export interface StoreBranding {
   version?: string
   registration_enabled?: boolean
   catalog_access_mode?: "public" | "authenticated"
+  notification_events?: Record<string, boolean>
   support_link?: string
   telegram_channel?: string
   telegram_chat?: string
@@ -39,6 +40,7 @@ export const DEFAULT_BRANDING: StoreBranding = {
   currency: "RUB",
   registration_enabled: true,
   catalog_access_mode: "public",
+  notification_events: {},
   support_link: "https://t.me/support",
 }
 
@@ -74,6 +76,7 @@ interface BrandingApiResponse {
   version?: string
   registration_enabled?: boolean
   catalog_access_mode?: "public" | "authenticated"
+  notification_events?: Record<string, boolean>
 }
 
 export function useBranding() {
@@ -111,6 +114,10 @@ export function useBranding() {
             res.catalog_access_mode === "authenticated"
               ? "authenticated"
               : DEFAULT_BRANDING.catalog_access_mode,
+          notification_events:
+            res.notification_events && typeof res.notification_events === "object"
+              ? res.notification_events
+              : DEFAULT_BRANDING.notification_events,
           support_link:
             (typeof s.support_link === "string" && s.support_link.trim()) ||
             DEFAULT_BRANDING.support_link,

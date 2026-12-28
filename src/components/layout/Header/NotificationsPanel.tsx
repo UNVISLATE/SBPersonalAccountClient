@@ -7,6 +7,7 @@ import {
   CreditCard,
   Inbox,
   ShoppingBag,
+  Tag,
 } from "lucide-react";
 import clsx from "clsx";
 import type { AppNotification } from "@/lib/notifications";
@@ -22,6 +23,9 @@ export interface NotificationsPanelProps {
   onTabChange: (tab: NotificationsTab) => void;
   onClose: () => void;
   onItemClick: (item: AppNotification) => void;
+  onMarkRead?: (id: string) => void;
+  onMarkSeen?: (id: string) => void;
+  onMarkAllRead?: () => void;
 }
 
 function formatNotificationTime(ts: number): string {
@@ -39,6 +43,7 @@ function categoryIcon(category: AppNotification["category"]) {
   if (category === "payment") return <CreditCard size={15} />;
   if (category === "order") return <ShoppingBag size={15} />;
   if (category === "operation") return <Activity size={15} />;
+  if (category === "promo") return <Tag size={15} />;
   return <Bell size={15} />;
 }
 
@@ -50,7 +55,45 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onTabChange,
   onClose,
   onItemClick,
+  onMarkRead,
+  onMarkSeen,
+  onMarkAllRead,
 }) => {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const timers = new Map<string, number>();
+
+    const clearTimers = () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+
+    const schedule = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const item of items) {
+        if (item.serverId != null && !item.seen && !timers.has(item.id)) {
+          const timer = window.setTimeout(() => {
+            timers.delete(item.id);
+            onMarkSeen?.(item.id);
+          }, 10000);
+          timers.set(item.id, timer);
+        }
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") clearTimers();
+      else schedule();
+    };
+
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimers();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isOpen, items, onMarkSeen]);
+
   if (!isOpen) return null;
 
   const visible =
@@ -67,6 +110,17 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           <BellRing size={15} />
         </span>
         <span className={styles.headerTitle}>УВЕДОМЛЕНИЯ</span>
+        {unreadCount > 0 && onMarkAllRead && (
+          <button
+            type="button"
+            className={styles.markAllBtn}
+            onClick={onMarkAllRead}
+            title="Отметить все прочитанными"
+            aria-label="Отметить все прочитанными"
+          >
+            <CheckCheck size={15} />
+          </button>
+        )}
         <button
           type="button"
           className={styles.closeBtn}
@@ -118,14 +172,21 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           </div>
         ) : (
           visible.map((item) => (
-            <button
+            <div
               key={item.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               className={clsx(
                 styles.item,
                 !item.read && styles.itemUnread
               )}
               onClick={() => onItemClick(item)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onItemClick(item);
+                }
+              }}
             >
               <span className={clsx(styles.itemIcon, styles[`icon_${item.category}`])}>
                 {categoryIcon(item.category)}
@@ -137,8 +198,21 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                   {formatNotificationTime(item.createdAt)}
                 </span>
               </span>
+              {!item.read && onMarkRead && item.serverId != null && (
+                <button
+                  type="button"
+                  className={styles.markReadBtn}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMarkRead(item.id);
+                  }}
+                  title="Отметить прочитанным"
+                >
+                  Прочитано
+                </button>
+              )}
               {!item.read && <span className={styles.unreadDot} aria-hidden="true" />}
-            </button>
+            </div>
           ))
         )}
       </div>
