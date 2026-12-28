@@ -142,7 +142,8 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
           )
           .join("; ")
       } else if (errJson.detail && typeof errJson.detail === "object") {
-        detail = JSON.stringify(errJson.detail)
+        const obj = errJson.detail as { message?: unknown }
+        detail = typeof obj.message === "string" ? obj.message : JSON.stringify(errJson.detail)
       } else if (typeof errJson.message === "string") {
         detail = errJson.message
       }

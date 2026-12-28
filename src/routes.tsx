@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { GuestRoute } from "@/components/auth/GuestRoute";
+import { CatalogRouteGuard } from "@/components/auth/CatalogRouteGuard";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Skeleton } from "@/components/motion/Skeleton";
 
@@ -75,17 +76,21 @@ export const router = createBrowserRouter([
       {
         path: "catalog",
         element: (
-          <Suspense fallback={<PageLoader />}>
-            <CatalogRoutePage />
-          </Suspense>
+          <CatalogRouteGuard>
+            <Suspense fallback={<PageLoader />}>
+              <CatalogRoutePage />
+            </Suspense>
+          </CatalogRouteGuard>
         ),
       },
       {
         path: "catalog/*",
         element: (
-          <Suspense fallback={<PageLoader />}>
-            <CatalogRoutePage />
-          </Suspense>
+          <CatalogRouteGuard>
+            <Suspense fallback={<PageLoader />}>
+              <CatalogRoutePage />
+            </Suspense>
+          </CatalogRouteGuard>
         ),
       },
       {

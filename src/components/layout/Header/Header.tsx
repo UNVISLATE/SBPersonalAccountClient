@@ -39,6 +39,8 @@ const NAV_LINKS = [
 export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
   const { user, isAuthenticated, logout } = useAuth()
   const { branding } = useBranding()
+  const catalogAuthOnly = branding.catalog_access_mode === "authenticated"
+  const showSearch = isAuthenticated || !catalogAuthOnly
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -155,19 +157,21 @@ export const Header: React.FC<HeaderProps> = ({ onOpenTopUp, onOpenPromo }) => {
 
           {/* Right Actions */}
           <div className={styles.right}>
-            <button
-              type="button"
-              className={styles.searchBtn}
-              onClick={() => {
-                setDropdownOpen(false)
-                setNotificationsOpen(false)
-                setSearchOpen(true)
-              }}
-              aria-label="Поиск по каталогу"
-              title="Поиск (Ctrl+K)"
-            >
-              <Search size={17} />
-            </button>
+            {showSearch && (
+              <button
+                type="button"
+                className={styles.searchBtn}
+                onClick={() => {
+                  setDropdownOpen(false)
+                  setNotificationsOpen(false)
+                  setSearchOpen(true)
+                }}
+                aria-label="Поиск по каталогу"
+                title="Поиск (Ctrl+K)"
+              >
+                <Search size={17} />
+              </button>
+            )}
 
             {isAuthenticated && user ? (
               <>
